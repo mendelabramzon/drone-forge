@@ -134,7 +134,7 @@ def test_full_sweep_correlation_and_testlog(fresh_db, tmp_path):
     truth = {"kv": 125.0, "r_phase": 0.12, "i0": 0.7}
     p = tmp_path / "sweep.csv"
     p.write_text(_synth_sweep(**truth, fracs=(0.25, 0.5, 0.75, 1.0)))
-    rows = [dict(zip(("throttle", "thrust_g", "voltage_v", "current_a", "rpm"),
+    rows = [dict(zip(("throttle", "thrust_g", "voltage_v", "current_a", "rpm"),  # noqa: B905 - lengths equal by construction
                      map(float, line.split(","))))
             for line in p.read_text().splitlines()[1:]]
     full = rows[-1]
@@ -147,7 +147,7 @@ def test_full_sweep_correlation_and_testlog(fresh_db, tmp_path):
               "electrical_power_w": round(r["voltage_v"] * r["current_a"], 1),
               "motor_current_a": round(
                   r["current_a"] * ETA_ESC / r["throttle"], 2)}
-             for f, r in zip((0.25, 0.5, 0.75, 1.0), rows)
+             for f, r in zip((0.25, 0.5, 0.75, 1.0), rows, strict=True)
          ],
          "tolerances": {"thrust_power_pct": 5, "current_pct": 10, "rpm_pct": 5}},
         {"id": "B3",

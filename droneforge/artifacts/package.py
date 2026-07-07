@@ -4,7 +4,6 @@ package; `--verify` regenerates and diffs byte-for-byte (§8)."""
 from __future__ import annotations
 
 import filecmp
-import shutil
 import tempfile
 from pathlib import Path
 

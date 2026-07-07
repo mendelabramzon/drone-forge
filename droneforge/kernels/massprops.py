@@ -38,7 +38,7 @@ def mass_properties(masses: Q["kg"], positions: Q["m"]) -> tuple:
     cg = (m[:, None] * r).sum(axis=0) / total
     d = r - cg
     i = np.zeros((3, 3))
-    for mk, dk in zip(m, d):
+    for mk, dk in zip(m, d, strict=True):
         i += mk * ((dk @ dk) * np.eye(3) - np.outer(dk, dk))
     return MassProps(Quantity(total, "kg"), Quantity(cg, "m"), Quantity(i, "kg*m^2"))
 

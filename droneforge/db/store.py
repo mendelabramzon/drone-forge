@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 
@@ -70,7 +70,7 @@ class ComponentDB:
                 n += 1
         self.conn.execute(
             "INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_utc', ?)",
-            (datetime.now(timezone.utc).isoformat(),),
+            (datetime.now(UTC).isoformat(),),
         )
         self.conn.commit()
         return n
@@ -171,7 +171,7 @@ class ComponentDB:
             " created_utc, summary) VALUES (?,?,?,?,?,?)",
             (
                 component_id, rig, design_hash, data_uri,
-                datetime.now(timezone.utc).isoformat(),
+                datetime.now(UTC).isoformat(),
                 json.dumps(summary, sort_keys=True),
             ),
         )

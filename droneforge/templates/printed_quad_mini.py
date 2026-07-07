@@ -13,8 +13,14 @@ from droneforge.core.design import MassItem
 from droneforge.core.requirements import RequirementSet
 from droneforge.core.units import qty
 from droneforge.geometry.api import (
-    AirframeTemplate, AssemblyStep, BoomSpec, DfmViolation, FramePart,
-    SizingContext, TemplateFit, motor_circle_radius_m,
+    AirframeTemplate,
+    AssemblyStep,
+    BoomSpec,
+    DfmViolation,
+    FramePart,
+    SizingContext,
+    TemplateFit,
+    motor_circle_radius_m,
 )
 from droneforge.kernels import frequency, structure
 

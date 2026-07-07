@@ -1,4 +1,3 @@
-import os
 
 from typer.testing import CliRunner
 

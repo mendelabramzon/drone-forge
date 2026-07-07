@@ -1,9 +1,9 @@
 import pytest
+from pydantic import BaseModel
 
-from droneforge.core.pq import PQ, ProvQ
+from droneforge.core.pq import PQ
 from droneforge.core.provenance import Provenance, weakest
 from droneforge.core.units import Q, Quantity, UnitError, qty, unit_checked
-from pydantic import BaseModel
 
 
 def test_qty_parses_strings():

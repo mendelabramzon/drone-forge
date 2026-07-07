@@ -25,9 +25,9 @@ from droneforge.core.testlog import (
     append_entry,
     now_utc,
 )
+from droneforge.core.units import qty
 from droneforge.ingest.thrust_stand import CorrelationRow, _card, _norm_row
 from droneforge.kernels.atmosphere import RHO_SL, isa_density
-from droneforge.core.units import qty
 
 HOVER_MIN_S = 60.0
 HOVER_FALLBACK_S = 20.0

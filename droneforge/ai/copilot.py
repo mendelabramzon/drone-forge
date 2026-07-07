@@ -7,7 +7,8 @@ run any physics check and cite it — and can sign nothing.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
+
 
 # Tools the copilot may call: name -> (callable, docstring). All read-only.
 def default_toolbox() -> dict[str, Callable]:

@@ -5,7 +5,13 @@ import pytest
 
 from droneforge.core.units import qty
 from droneforge.kernels import (
-    atmosphere, battery, endurance, magnetics, powertrain, rotor, structure,
+    atmosphere,
+    battery,
+    endurance,
+    magnetics,
+    powertrain,
+    rotor,
+    structure,
 )
 
 

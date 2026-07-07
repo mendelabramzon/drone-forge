@@ -13,7 +13,7 @@ import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
-from droneforge.core.components import Battery, ESC, Motor, Propeller
+from droneforge.core.components import ESC, Battery, Motor, Propeller
 from droneforge.core.design import MassItem
 from droneforge.core.requirements import RequirementSet
 

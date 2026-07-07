@@ -9,7 +9,7 @@ Bench data later upgrades individual parameters to P2 (L8).
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -60,7 +60,7 @@ def queue_candidate(db, data: dict, extracted_by: str = "llm") -> str:
     if err is not None:
         raise ValueError(f"candidate failed schema validation:\n{err}")
     entry = {
-        "queued_utc": datetime.now(timezone.utc).isoformat(),
+        "queued_utc": datetime.now(UTC).isoformat(),
         "extracted_by": extracted_by,
         "candidate": json.loads(comp.model_dump_json()),
     }

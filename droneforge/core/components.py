@@ -7,7 +7,7 @@ the field name; scalars always carry units.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Union
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -195,10 +195,7 @@ class OtherHardware(ComponentBase):
 
 
 Component = Annotated[
-    Union[
-        Motor, ESC, Battery, Propeller, FlightController,
-        Radio, SensorComponent, TubeStock, OtherHardware,
-    ],
+    Motor | ESC | Battery | Propeller | FlightController | Radio | SensorComponent | TubeStock | OtherHardware,
     Field(discriminator="kind"),
 ]
 

@@ -3,10 +3,10 @@ import math
 import pytest
 
 from droneforge.core.testlog import TestLog
+from droneforge.core.units import qty
 from droneforge.ingest import ingest_flight_log
 from droneforge.ingest.flight_log import find_hover, read_flight_csv
 from droneforge.kernels.atmosphere import RHO_SL, isa_density
-from droneforge.core.units import qty
 
 HOVER_W = 1200.0
 HOVER_V = 47.0

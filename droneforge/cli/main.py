@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import typer
@@ -166,8 +166,8 @@ def compile(  # noqa: A001
     from collections import Counter
 
     from droneforge.compiler import compile_requirements
-    from droneforge.core.hashing import content_hash, file_hash
     from droneforge.core.design import DesignLock
+    from droneforge.core.hashing import content_hash
     from droneforge.electrical import synthesize_harness
     from droneforge.search import run_search
     from droneforge.search.build import build_design
@@ -257,7 +257,7 @@ def compile(  # noqa: A001
         db_snapshot=cdb.snapshot_hash(),
         template=design.template,
         template_version=design.template_version,
-        created_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        created_utc=datetime.now(UTC).isoformat(timespec="seconds"),
     )
     (project / "design.lock").write_text(lock.model_dump_json(indent=2) + "\n")
     if as_json:
@@ -583,7 +583,7 @@ def ingest_flight(
         )
     except (ValueError, RuntimeError) as e:
         console.print(f"[red]{e}[/red]")
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
     console.print(
         f"[green]hover window[/green] {result.duration_s:.0f} s "
         f"(t={result.hover_t0:.0f}..{result.hover_t1:.0f} s"
@@ -637,7 +637,7 @@ def test_record(
             values[key.strip()] = float(raw)
         except ValueError:
             console.print(f"[red]--value needs key=number, got '{item}'[/red]")
-            raise typer.Exit(2)
+            raise typer.Exit(2) from None
     design_hash = _load_lock(project).design_hash
     cards = _load_cards(project)
     try:
@@ -647,7 +647,7 @@ def test_record(
         )
     except ValueError as e:
         console.print(f"[red]{e}[/red]")
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
     _print_correlation(rows)
     for n in notes:
         console.print(f"  [dim]{n}[/dim]")

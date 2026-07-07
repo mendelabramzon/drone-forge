@@ -16,8 +16,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic.functional_validators import BeforeValidator
 
 from droneforge.core.provenance import Provenance
-from droneforge.core.units import Quantity, UnitError, qty
-from droneforge.core.units import _UnitAnn
+from droneforge.core.units import Quantity, UnitError, _UnitAnn, qty
 
 
 class ProvQ(BaseModel):

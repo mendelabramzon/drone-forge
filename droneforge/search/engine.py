@@ -16,7 +16,9 @@ from droneforge.core.mission import MissionSpec
 from droneforge.core.requirements import RequirementSet
 from droneforge.core.units import qty
 from droneforge.geometry.api import SizingContext, TemplateFit
-from droneforge.kernels import atmosphere, battery as kbatt, endurance as kend
+from droneforge.kernels import atmosphere
+from droneforge.kernels import battery as kbatt
+from droneforge.kernels import endurance as kend
 from droneforge.kernels import powertrain as kpow
 from droneforge.kernels import rotor as krot
 from droneforge.search import kits

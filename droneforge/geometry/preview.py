@@ -70,7 +70,6 @@ def build_preview_mesh(design) -> list[Tri]:
     n = design.sizing.n_rotors
     r = float(p["motor_circle_radius_mm"])
     hub = float(p.get("plate_span_mm", 2 * float(p.get("hub_radius_mm", 60))))
-    prop_d = None
     tris: list[Tri] = []
     tris += _box(0, 0, 10, hub, hub, 6)  # top plate
     tris += _box(0, 0, 60, hub, hub, 6)  # bottom plate

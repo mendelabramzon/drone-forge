@@ -7,7 +7,6 @@ from droneforge.compiler import compile_requirements
 from droneforge.core.mission import MissionSpec
 from droneforge.electrical import synthesize_harness
 from droneforge.search import run_search
-from droneforge.search.build import build_design
 from droneforge.verify import run_gates
 from tests.conftest import FPV_YAML, POWERLINE_YAML
 

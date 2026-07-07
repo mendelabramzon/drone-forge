@@ -26,7 +26,7 @@ def ocv_per_cell(soc: float, curve: list[tuple[float, float]] | None = None) -> 
         raise ValueError(f"SoC {soc} outside 0..1")
     if soc <= pts[0][0]:
         return pts[0][1]
-    for (s0, v0), (s1, v1) in zip(pts, pts[1:]):
+    for (s0, v0), (s1, v1) in zip(pts, pts[1:], strict=False):
         if s0 <= soc <= s1:
             f = (soc - s0) / (s1 - s0) if s1 > s0 else 0.0
             return v0 + f * (v1 - v0)

@@ -35,7 +35,6 @@ def top_view_svg(design: Design, highlights: list[str] | None = None,
         a = angle0 + 2 * math.pi * k / n
         x, y = cx + r * s * math.cos(a), cy + r * s * math.sin(a)
         hx, hy = cx + hub / 2 * 0.9 * s * math.cos(a), cy + hub / 2 * 0.9 * s * math.sin(a)
-        boom_name = f"boom-{k+1}" if f"boom-{k+1}" in hl or True else ""
         parts.append(
             f"<line x1='{hx:.1f}' y1='{hy:.1f}' x2='{x:.1f}' y2='{y:.1f}' "
             f"stroke='{col(f'boom-{k+1}', '#475569')}' stroke-width='{max(3.0, 14*s):.1f}' "

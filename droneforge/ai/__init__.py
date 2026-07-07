@@ -8,7 +8,10 @@ design object; nothing in this package can write into it.
 
 from droneforge.ai.client import LLMClient, NullClient
 from droneforge.ai.extractor import (
-    extraction_prompt, queue_candidate, review_queue, approve_candidate,
+    approve_candidate,
+    extraction_prompt,
+    queue_candidate,
+    review_queue,
 )
 
 __all__ = [

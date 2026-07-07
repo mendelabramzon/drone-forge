@@ -36,4 +36,25 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",  # artifact/html builders carry long literal rows; length is reviewed, not enforced
+    "B008",  # typer.Option in defaults is the typer idiom
+    # the unit DSL (`Q["kg"]`, `PQ["g"]`) is a runtime-resolved subscript, not
+    # a type-forward-ref — these three rules cannot parse it
+    "F722", "F821", "UP037",
+    "UP042",  # Provenance(str, Enum) is load-bearing in serialized JSON; do not churn
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B017"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["droneforge"]

@@ -13,7 +13,6 @@ from droneforge.artifacts.common import html_page, table, write_json, write_text
 from droneforge.core.design import Design
 from droneforge.core.units import qty
 from droneforge.kernels import powertrain as kpow
-from droneforge.verify.gates import _t_max_n
 
 
 def _bench_points(design: Design, db) -> list[dict]:

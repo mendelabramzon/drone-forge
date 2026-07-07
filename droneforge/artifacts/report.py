@@ -10,7 +10,6 @@ from pathlib import Path
 
 from droneforge.artifacts.common import html_page, table, write_text
 from droneforge.core.design import Design
-from droneforge.core.pq import ProvQ
 from droneforge.verify.gates import GateReport
 
 

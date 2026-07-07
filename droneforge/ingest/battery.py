@@ -62,7 +62,7 @@ def read_cycler_csv(path: str | Path) -> list[dict]:
 def _r0_from_edges(rows: list[dict], i_1c: float) -> tuple[float | None, int]:
     """Mean −dV/dI over every pulse edge; ohmic term of the ECM."""
     vals = []
-    for prev, cur in zip(rows, rows[1:]):
+    for prev, cur in zip(rows, rows[1:], strict=False):
         di = cur["current_a"] - prev["current_a"]
         if abs(di) < EDGE_FRAC * i_1c:
             continue

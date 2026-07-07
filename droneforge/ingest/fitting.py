@@ -96,7 +96,7 @@ def fit_motor(
     for _ in range(_ITERATIONS):
         e = rpm / kv
         i_m = np.array([
-            _motor_current(e_j, r_phase, p_j) for e_j, p_j in zip(e, p_m)
+            _motor_current(e_j, r_phase, p_j) for e_j, p_j in zip(e, p_m, strict=True)
         ])
         slope, intercept = np.polyfit(q, i_m, 1)
         if slope <= 1e-9:

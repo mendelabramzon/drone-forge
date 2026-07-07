@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from droneforge import GENERATOR
 from droneforge.core.design import (
-    Design, MassItem, OperatingPoint, Selection, Sizing,
+    Design,
+    MassItem,
+    OperatingPoint,
+    Selection,
+    Sizing,
 )
 from droneforge.core.mission import MissionSpec
 from droneforge.core.requirements import RequirementSet
 from droneforge.core.units import qty
-from droneforge.kernels import rotor as krot
 from droneforge.kernels.powertrain import ChainPoint
 from droneforge.search.engine import SizedDetail
 from droneforge.templates import get_template

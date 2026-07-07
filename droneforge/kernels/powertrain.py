@@ -16,8 +16,7 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-from droneforge.core.units import Q, Quantity, UnitError, unit_checked
-from droneforge.kernels import rotor as _rotor
+from droneforge.core.units import Q, Quantity, unit_checked
 
 
 @unit_checked
