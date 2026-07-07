@@ -217,41 +217,67 @@ def artifacts(
         console.print(f"  {f.relative_to(project)}")
 
 
+def _print_correlation(rows) -> None:
+    for r in rows:
+        mark = "[green]OK[/green]" if r.ok else "[red]OUT OF BAND[/red]"
+        console.print(
+            f"  {r.name}: predicted {r.predicted:.1f}, measured {r.measured:.1f} "
+            f"({r.delta_pct:+.1f}% vs ±{r.band_pct:.0f}%) {mark}"
+        )
+
+
 @ingest_app.command("thrust")
 def ingest_thrust(
     csv_file: Path,
     component: str = typer.Option(..., "--component", help="motor id in the DB"),
     prop: str = typer.Option(..., "--prop", help="prop designation, e.g. G26x8.5"),
     project: Path = typer.Option(None, help="bind to this project's design/cards"),
+    operator: str = typer.Option(None, help="who ran the stand (testlog)"),
     db: str = typer.Option(None, "--db"),
 ):
-    """Thrust-stand CSV -> correlation vs test card -> P2 provenance upgrade."""
+    """Thrust-stand CSV -> full-sweep correlation -> kv/r_phase/i0 to P2."""
     from droneforge.ingest import ingest_thrust_csv
 
     cdb = _open_db(db)
-    design_hash, cards = None, None
+    design_hash, cards, prop_id, esc_eff = None, None, None, 0.97
     if project is not None:
         design_hash = _load_lock(project).design_hash
+        design = _load_design(project)
+        prop_id = design.selection("prop").component_id
+        esc_eff = cdb.get(design.selection("esc").component_id).efficiency
         cpath = project / "out" / "test_cards" / "cards.json"
         if cpath.exists():
             cards = json.loads(cpath.read_text())
-    result = ingest_thrust_csv(cdb, component, csv_file, prop, design_hash, cards)
+    result = ingest_thrust_csv(
+        cdb, component, csv_file, prop, design_hash, cards,
+        prop_component_id=prop_id, esc_efficiency=esc_eff,
+        project=project, operator=operator,
+    )
     console.print(
         f"[green]ingested[/green] {result.n_rows} rows; max thrust "
-        f"{result.max_thrust_gf:.0f} gf"
+        f"{result.max_thrust_gf:.0f} gf (rho {result.rho:.3f} kg/m^3)"
     )
+    if result.fit:
+        f = result.fit
+        r_txt = f"{f.r_phase_ohm:.4f} ohm" if f.r_phase_ohm else "—"
+        console.print(
+            f"  fit ({f.n_points} pts, R²={f.r2:.4f}): kv {f.kv_rpm_v:.1f} rpm/V, "
+            f"i0 {f.i0_a:.2f} A, r_phase {r_txt}"
+        )
+    for reason in result.fit_refused:
+        console.print(f"  [yellow]fit not applied:[/yellow] {reason}")
     for u in result.upgraded:
         console.print(f"  upgraded: {u}")
-    for r in result.correlation:
-        mark = "[green]OK[/green]" if r.ok else "[red]OUT OF BAND[/red]"
-        console.print(
-            f"  {r.name}: predicted {r.predicted:.1f}, measured {r.measured:.1f} "
-            f"({r.delta_pct:+.1f}% vs ±{r.band_pct:.0f}%) {mark}"
-        )
-    if result.correlation and not result.all_within_band:
+    _print_correlation(result.correlation)
+    _print_correlation(result.correlation_b3)
+    for n in result.notes:
+        console.print(f"  [dim]{n}[/dim]")
+    if project is not None and result.correlation:
+        console.print(f"  testlog: recorded B1 -> {project}/testlog.json")
+    if not result.all_within_band:
         console.print(
             "[yellow]outside tolerance band -> fix loop: re-check the build, "
-            "then re-run `df compile` (the DB now carries the P2 numbers)[/yellow]"
+            "then `df regate` (the DB now carries the P2 numbers)[/yellow]"
         )
 
 
