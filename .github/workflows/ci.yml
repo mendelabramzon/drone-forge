@@ -19,9 +19,14 @@ jobs:
         run: uv run ruff check .
       - name: Tests (golden anchors included)
         run: uv run pytest
-      - name: Byte-identical artifact regeneration
+      - name: Independent recompute verification
         run: |
           uv run df db init
+          for p in projects/*/; do
+            uv run df verify "$p"
+          done
+      - name: Byte-identical artifact regeneration
+        run: |
           for p in projects/*/; do
             uv run df artifacts "$p"
             uv run df artifacts "$p" --verify

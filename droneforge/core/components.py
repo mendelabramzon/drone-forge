@@ -38,6 +38,12 @@ class ComponentBase(BaseModel):
     mass: PQ["g"]
     ports: list[Port] = Field(default_factory=list)
     notes: str = ""
+    vendor: str = ""
+    region: str = ""
+    lead_time_days: int | None = None
+    moq: int | None = None
+    price_timestamp: str = ""
+    datasheet_uri: str = ""
 
 
 class PropPoint(BaseModel):

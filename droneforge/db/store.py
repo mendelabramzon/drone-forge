@@ -34,7 +34,11 @@ CREATE TABLE IF NOT EXISTS measurements (
     design_hash TEXT,
     data_uri TEXT,
     created_utc TEXT NOT NULL,
-    summary TEXT NOT NULL
+    summary TEXT NOT NULL,
+    operator TEXT,
+    calibration_date TEXT,
+    calibration_ref TEXT,
+    environment TEXT
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
@@ -42,13 +46,31 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 SEED_FILES = ("propulsion.json", "avionics.json", "structure.json")
 
 
+_MIGRATIONS = [
+    "ALTER TABLE measurements ADD COLUMN operator TEXT",
+    "ALTER TABLE measurements ADD COLUMN calibration_date TEXT",
+    "ALTER TABLE measurements ADD COLUMN calibration_ref TEXT",
+    "ALTER TABLE measurements ADD COLUMN environment TEXT",
+]
+
+
 class ComponentDB:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.conn = sqlite3.connect(self.path)
         self.conn.executescript(_SCHEMA)
+        self._migrate()
         # parse cache for all(): search calls it per candidate (L3 hot path)
         self._all_cache: dict[tuple, list] = {}
+
+    def _migrate(self) -> None:
+        cols = {
+            r[1] for r in self.conn.execute("PRAGMA table_info(measurements)").fetchall()
+        }
+        for stmt in _MIGRATIONS:
+            col_name = stmt.split("ADD COLUMN ")[1].split()[0]
+            if col_name not in cols:
+                self.conn.execute(stmt)
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -164,29 +186,38 @@ class ComponentDB:
         summary: dict,
         design_hash: str | None = None,
         data_uri: str | None = None,
+        operator: str | None = None,
+        calibration_date: str | None = None,
+        calibration_ref: str | None = None,
+        environment: str | None = None,
     ) -> None:
         self.get(component_id)  # existence check
         self.conn.execute(
             "INSERT INTO measurements(component_id, rig, design_hash, data_uri,"
-            " created_utc, summary) VALUES (?,?,?,?,?,?)",
+            " created_utc, summary, operator, calibration_date, calibration_ref,"
+            " environment) VALUES (?,?,?,?,?,?,?,?,?,?)",
             (
                 component_id, rig, design_hash, data_uri,
                 datetime.now(UTC).isoformat(),
                 json.dumps(summary, sort_keys=True),
+                operator, calibration_date, calibration_ref, environment,
             ),
         )
         self.conn.commit()
 
     def measurements(self, component_id: str) -> list[dict]:
         rows = self.conn.execute(
-            "SELECT rig, design_hash, data_uri, created_utc, summary FROM measurements"
-            " WHERE component_id = ? ORDER BY seq",
+            "SELECT rig, design_hash, data_uri, created_utc, summary,"
+            " operator, calibration_date, calibration_ref, environment"
+            " FROM measurements WHERE component_id = ? ORDER BY seq",
             (component_id,),
         ).fetchall()
         return [
             {
                 "rig": r[0], "design_hash": r[1], "data_uri": r[2],
                 "created_utc": r[3], "summary": json.loads(r[4]),
+                "operator": r[5], "calibration_date": r[6],
+                "calibration_ref": r[7], "environment": r[8],
             }
             for r in rows
         ]

@@ -701,8 +701,37 @@ def g8_sitl(design: Design, db) -> GateResult:
     )
 
 
-def run_gates(design: Design, db, on_result=None) -> GateReport:
-    """Run G1-G8 in order; `on_result(GateResult)` streams each as it lands."""
+def _apply_waivers(result: GateResult, waivers) -> GateResult:
+    """If all failing checks in a gate are covered by active waivers,
+    flip the gate to PASS with severity='waived'."""
+    if result.status != "FAIL" or not waivers:
+        return result
+    active = [w for w in waivers if w.is_active and w.gate_id == result.id]
+    if not active:
+        return result
+
+    waived_checks = {w.check_name for w in active if w.check_name}
+    gate_level = any(not w.check_name for w in active)
+
+    failing = [c for c in result.checks if not c.passed]
+    all_covered = gate_level or all(c.name in waived_checks for c in failing)
+
+    if not all_covered:
+        return result
+
+    new_checks = []
+    for c in result.checks:
+        if not c.passed and (gate_level or c.name in waived_checks):
+            c = c.model_copy(update={"severity": "open_item"})
+        new_checks.append(c)
+    return result.model_copy(update={
+        "status": "PASS", "severity": "waived", "checks": new_checks,
+    })
+
+
+def run_gates(design: Design, db, on_result=None, waivers=None) -> GateReport:
+    """Run G1-G8 in order; `on_result(GateResult)` streams each as it lands.
+    If `waivers` is a WaiverLog, active waivers flip covered FAILs to waived PASS."""
     runners = (
         lambda: g1_mass_cg(design),
         lambda: g2_power_endurance(design, db),
@@ -713,9 +742,10 @@ def run_gates(design: Design, db, on_result=None) -> GateReport:
         lambda: g7_dfm(design, db),
         lambda: g8_sitl(design, db),
     )
+    waiver_list = waivers.waivers if waivers else []
     results = []
     for run in runners:
-        r = run()
+        r = _apply_waivers(run(), waiver_list)
         results.append(r)
         if on_result is not None:
             on_result(r)

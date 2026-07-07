@@ -21,7 +21,9 @@ ingest_app = typer.Typer(no_args_is_help=True)
 test_app = typer.Typer(no_args_is_help=True)
 app.add_typer(db_app, name="db", help="Component database")
 app.add_typer(ingest_app, name="ingest", help="Test-loop ingestion (L8)")
+waiver_app = typer.Typer(no_args_is_help=True)
 app.add_typer(test_app, name="test", help="Test campaign: record results, view the ledger")
+app.add_typer(waiver_app, name="waiver", help="Gate waivers: formal risk acceptance")
 console = Console()
 
 
@@ -314,18 +316,19 @@ def _print_gate_table(design, report, previous=None) -> None:
     console.print(t)
 
 
-def _run_gates_streaming(design, cdb, quiet: bool):
+def _run_gates_streaming(design, cdb, quiet: bool, waivers=None):
     from droneforge.verify import run_gates
 
     if quiet:
-        return run_gates(design, cdb)
+        return run_gates(design, cdb, waivers=waivers)
     colors = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}
     with console.status("[bold]running gates (G8 boots SITL when installed)…[/bold]"):
         def stream(g):
+            sev = " [dim](waived)[/dim]" if g.severity == "waived" else ""
             console.print(
-                f"  {g.id} {g.name}: [{colors[g.status]}]{g.status}[/{colors[g.status]}]"
+                f"  {g.id} {g.name}: [{colors[g.status]}]{g.status}[/{colors[g.status]}]{sev}"
             )
-        return run_gates(design, cdb, on_result=stream)
+        return run_gates(design, cdb, on_result=stream, waivers=waivers)
 
 
 @app.command()
@@ -335,11 +338,16 @@ def gate(
     db: str = typer.Option(None, "--db"),
 ):
     """Run verification gates G1-G8 against the compiled design."""
+    from droneforge.core.waiver import WaiverLog
+
     cdb = _open_db(db)
     design = _load_design(project)
+    waivers = WaiverLog.load(project)
     if not as_json:
         _warn_db_drift(project, cdb)
-    report = _run_gates_streaming(design, cdb, quiet=as_json)
+        if waivers.active():
+            console.print(f"[dim]{len(waivers.active())} active waiver(s) loaded[/dim]")
+    report = _run_gates_streaming(design, cdb, quiet=as_json, waivers=waivers)
     (project / "gates.json").write_text(report.model_dump_json(indent=2) + "\n")
 
     if as_json:
@@ -357,17 +365,21 @@ def gate(
 @app.command()
 def regate(project: Path, db: str = typer.Option(None, "--db")):
     """Re-run gates on the live DB (post-bench) without re-running search."""
+    from droneforge.core.waiver import WaiverLog
     from droneforge.verify import GateReport
 
     cdb = _open_db(db)
     design = _load_design(project)
+    waivers = WaiverLog.load(project)
     gpath = project / "gates.json"
     previous = (
         GateReport.model_validate_json(gpath.read_text())
         if gpath.exists() else None
     )
     _warn_db_drift(project, cdb)
-    report = _run_gates_streaming(design, cdb, quiet=False)
+    if waivers.active():
+        console.print(f"[dim]{len(waivers.active())} active waiver(s) loaded[/dim]")
+    report = _run_gates_streaming(design, cdb, quiet=False, waivers=waivers)
     gpath.write_text(report.model_dump_json(indent=2) + "\n")
 
     _print_gate_table(design, report, previous=previous)
@@ -394,6 +406,71 @@ def regate(project: Path, db: str = typer.Option(None, "--db")):
 
 
 @app.command()
+def verify(
+    project: Path,
+    db: str = typer.Option(None, "--db"),
+    as_json: bool = typer.Option(False, "--json"),
+):
+    """Independent recompute: reload mission + DB, recompile, compare design hash."""
+    from droneforge.compiler import compile_requirements
+    from droneforge.core.hashing import content_hash
+    from droneforge.electrical import synthesize_harness
+    from droneforge.search import run_search
+    from droneforge.search.build import build_design
+
+    cdb = _open_db(db)
+    lock = _load_lock(project)
+    mission = _load_mission(project)
+
+    mission_hash = content_hash(mission.model_dump(mode="json"))
+    db_hash = cdb.snapshot_hash()
+    mission_ok = mission_hash == lock.mission_hash
+    db_ok = db_hash == lock.db_snapshot
+
+    reqs = compile_requirements(mission)
+    res = run_search(cdb, mission, reqs)
+    if res.detail is None:
+        if as_json:
+            print(json.dumps({"status": "FAIL", "reason": "no feasible candidate"}, indent=2))
+        else:
+            console.print("[red]FAIL: no feasible candidate on recompute[/red]")
+        raise typer.Exit(5)
+
+    design = build_design(project.name, mission, reqs, res.detail, cdb, db_hash)
+    harness, summary = synthesize_harness(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+    recomputed_hash = design.design_hash()
+    design_ok = recomputed_hash == lock.design_hash
+
+    if as_json:
+        print(json.dumps({
+            "status": "PASS" if (mission_ok and db_ok and design_ok) else "FAIL",
+            "mission_hash_match": mission_ok,
+            "db_snapshot_match": db_ok,
+            "design_hash_match": design_ok,
+            "lock_design_hash": lock.design_hash,
+            "recomputed_design_hash": recomputed_hash,
+        }, indent=2))
+    else:
+        def check(label, ok):
+            tag = "[green]PASS[/green]" if ok else "[red]FAIL[/red]"
+            console.print(f"  {tag}  {label}")
+
+        console.print("[bold]independent recompute verification[/bold]")
+        check("mission.yaml hash", mission_ok)
+        check("DB snapshot hash", db_ok)
+        check("design hash (full recompile)", design_ok)
+        if not design_ok:
+            console.print(f"    lock:       {lock.design_hash}")
+            console.print(f"    recomputed: {recomputed_hash}")
+
+    if not (mission_ok and db_ok and design_ok):
+        raise typer.Exit(5)
+    if not as_json:
+        console.print("[green]design is reproducible[/green]")
+
+
+@app.command()
 def artifacts(
     project: Path,
     verify: bool = typer.Option(False, "--verify", help="regenerate and byte-diff"),
@@ -401,6 +478,7 @@ def artifacts(
 ):
     """Emit the build package from a gated design (refuses on any FAIL)."""
     from droneforge.artifacts import build_package, verify_package
+    from droneforge.core.waiver import WaiverLog
     from droneforge.verify import GateReport
 
     cdb = _open_db(db)
@@ -419,10 +497,11 @@ def artifacts(
     from droneforge.core.testlog import TestLog
 
     testlog = TestLog.load(project)
+    waivers = WaiverLog.load(project)
     out = project / "out"
     if verify:
         mismatches = verify_package(design, cdb, gates, out, lock.created_utc,
-                                    testlog=testlog)
+                                    testlog=testlog, waivers=waivers)
         if mismatches:
             console.print("[red]regeneration diff:[/red]")
             for m in mismatches:
@@ -431,7 +510,7 @@ def artifacts(
         console.print("[green]byte-identical regeneration verified[/green]")
         return
     files = build_package(design, cdb, gates, out, lock.created_utc,
-                          testlog=testlog)
+                          testlog=testlog, waivers=waivers)
     console.print(f"[green]{len(files)} artifacts[/green] -> {out}/")
     for f in files:
         console.print(f"  {f.relative_to(project)}")
@@ -453,6 +532,9 @@ def ingest_thrust(
     prop: str = typer.Option(..., "--prop", help="prop designation, e.g. G26x8.5"),
     project: Path = typer.Option(None, help="bind to this project's design/cards"),
     operator: str = typer.Option(None, help="who ran the stand (testlog)"),
+    cal_date: str = typer.Option(None, "--cal-date", help="equipment calibration date (ISO)"),
+    cal_ref: str = typer.Option(None, "--cal-ref", help="calibration certificate reference"),
+    environment: str = typer.Option(None, "--env", help="test environment notes"),
     db: str = typer.Option(None, "--db"),
 ):
     """Thrust-stand CSV -> full-sweep correlation -> kv/r_phase/i0 to P2."""
@@ -473,6 +555,8 @@ def ingest_thrust(
             cdb, component, csv_file, prop, design_hash, cards,
             prop_component_id=prop_id, esc_efficiency=esc_eff,
             project=project, operator=operator,
+            calibration_date=cal_date, calibration_ref=cal_ref,
+            environment=environment,
         )
     except FileNotFoundError:
         _fail(f"{csv_file}: no such file")
@@ -513,6 +597,9 @@ def ingest_battery(
                                   help="battery id (default: project selection)"),
     project: Path = typer.Option(None, help="bind to this project's design/cards"),
     operator: str = typer.Option(None, help="who ran the cycler (testlog)"),
+    cal_date: str = typer.Option(None, "--cal-date", help="equipment calibration date (ISO)"),
+    cal_ref: str = typer.Option(None, "--cal-ref", help="calibration certificate reference"),
+    environment: str = typer.Option(None, "--env", help="test environment notes"),
     db: str = typer.Option(None, "--db"),
 ):
     """Cycler pulse CSV -> DC-IR + sag vs card B2 -> r_int to P2."""
@@ -534,6 +621,8 @@ def ingest_battery(
         result = ingest_battery_csv(
             cdb, component, csv_file, design_hash, cards,
             series=series, project=project, operator=operator,
+            calibration_date=cal_date, calibration_ref=cal_ref,
+            environment=environment,
         )
     except FileNotFoundError:
         _fail(f"{csv_file}: no such file")
@@ -748,6 +837,126 @@ def db_approve(
     console.print(f"[green]approved[/green] {component_id} (P0, by {approver})")
 
 
+@db_app.command("audit")
+def db_audit(
+    as_json: bool = typer.Option(False, "--json"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Database health: provenance breakdown, missing data, bench priorities."""
+    from collections import Counter
+
+    cdb = _open_db(db)
+    all_comps = cdb.all(include_obsolete=True)
+
+    kind_counts: dict[str, int] = Counter(c.kind for c in all_comps)
+    status_counts: dict[str, int] = Counter(c.status for c in all_comps)
+
+    prov_totals: dict[str, int] = Counter()
+    comp_prov: list[dict] = []
+    for comp in all_comps:
+        p_counts: dict[str, int] = Counter()
+        total = 0
+        for _fname, val in comp.model_dump().items():
+            if isinstance(val, dict) and "provenance" in val and "magnitude" in val:
+                p_counts[val["provenance"]] += 1
+                prov_totals[val["provenance"]] += 1
+                total += 1
+        if total:
+            comp_prov.append({
+                "id": comp.id, "kind": comp.kind,
+                "total_params": total,
+                "by_level": dict(p_counts),
+                "p0_count": p_counts.get("P0", 0),
+            })
+
+    meas_counts: dict[str, int] = {}
+    for comp in all_comps:
+        m = cdb.measurements(comp.id)
+        if m:
+            meas_counts[comp.id] = len(m)
+
+    motors = cdb.all("motor")
+    props = cdb.all("prop")
+    combo_gaps = []
+    for motor in motors:
+        tested_props = {pt.prop for pt in motor.thrust_points}
+        for prop in props:
+            if prop.designation not in tested_props:
+                d = prop.diameter.to("in").magnitude
+                if motor.prop_min.to("in").magnitude <= d <= motor.prop_max.to("in").magnitude:
+                    combo_gaps.append({
+                        "motor": motor.id, "prop": prop.id,
+                        "prop_designation": prop.designation,
+                    })
+
+    bench_priority = sorted(comp_prov, key=lambda x: -x["p0_count"])
+
+    if as_json:
+        print(json.dumps({
+            "total_components": len(all_comps),
+            "by_kind": dict(kind_counts),
+            "by_status": dict(status_counts),
+            "provenance_totals": dict(prov_totals),
+            "components": comp_prov,
+            "measurements": meas_counts,
+            "motor_prop_gaps": combo_gaps,
+            "bench_priority": [c["id"] for c in bench_priority[:10]],
+        }, indent=2, sort_keys=True))
+        return
+
+    console.print(f"[bold]component database[/bold]  ({len(all_comps)} components)")
+
+    t = Table(title="by kind")
+    t.add_column("Kind")
+    t.add_column("Count", justify="right")
+    for k, v in sorted(kind_counts.items()):
+        t.add_row(k, str(v))
+    console.print(t)
+
+    t = Table(title="by status")
+    t.add_column("Status")
+    t.add_column("Count", justify="right")
+    for s, v in sorted(status_counts.items()):
+        t.add_row(s, str(v))
+    console.print(t)
+
+    console.print("\n[bold]provenance distribution[/bold]")
+    total_params = sum(prov_totals.values())
+    for level in ("P0", "P1", "P2", "P3"):
+        n = prov_totals.get(level, 0)
+        if n:
+            pct = n / total_params * 100
+            color = "red" if level == "P0" else ("yellow" if level == "P1" else "green")
+            console.print(f"  [{color}]{level}: {n} params ({pct:.0f}%)[/{color}]")
+
+    if bench_priority:
+        console.print("\n[bold]bench test priority[/bold] (most P0 params first)")
+        t = Table()
+        for col in ("Component", "Kind", "P0", "Total", "Measurements"):
+            t.add_column(col, justify="right" if col != "Component" else "left")
+        for cp in bench_priority[:15]:
+            n_meas = meas_counts.get(cp["id"], 0)
+            t.add_row(
+                cp["id"], cp["kind"],
+                str(cp["p0_count"]), str(cp["total_params"]),
+                str(n_meas) if n_meas else "[dim]none[/dim]",
+            )
+        console.print(t)
+
+    if combo_gaps:
+        console.print(f"\n[bold]motor/prop combos with no thrust data[/bold] ({len(combo_gaps)})")
+        for g in combo_gaps[:10]:
+            console.print(f"  {g['motor']} + {g['prop_designation']} ({g['prop']})")
+        if len(combo_gaps) > 10:
+            console.print(f"  [dim]… and {len(combo_gaps) - 10} more[/dim]")
+
+    if not meas_counts:
+        console.print("\n[dim]no bench measurements recorded yet[/dim]")
+    else:
+        console.print(f"\n[bold]{sum(meas_counts.values())} measurement(s)[/bold] "
+                      f"across {len(meas_counts)} component(s)")
+
+
 @app.command()
 def status(
     project: Path,
@@ -790,7 +999,7 @@ def audit(
     as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
     db: str = typer.Option(None, "--db"),
 ):
-    """P0 assumptions, weakest margins, missing tests, and next action."""
+    """P0 assumptions, weakest margins, missing tests, requirement coverage, and next action."""
     from droneforge.core.testlog import TestLog
     from droneforge.verify.gates import GateReport
     from droneforge.verify.recompute import audit_provenance
@@ -803,15 +1012,39 @@ def audit(
 
     gpath = project / "gates.json"
     gate_checks_ranked = []
+    req_to_gates: dict[str, list[str]] = {}
+    req_to_checks: dict[str, list[str]] = {}
     if gpath.exists():
         gates = GateReport.model_validate_json(gpath.read_text())
         for g in gates.results:
+            for rid in g.requirement_ids:
+                req_to_gates.setdefault(rid, []).append(g.id)
             for c in g.checks:
+                for rid in c.requirement_ids:
+                    req_to_checks.setdefault(rid, []).append(
+                        f"{g.id}.{c.name}")
                 if c.passed and c.margin:
                     gate_checks_ranked.append({
                         "gate": g.id, "check": c.name, "margin": c.margin,
                         "reqs": c.requirement_ids,
                     })
+
+    all_req_ids = [r.id for r in design.requirements.requirements]
+    covered = [rid for rid in all_req_ids if rid in req_to_gates]
+    uncovered = [rid for rid in all_req_ids if rid not in req_to_gates]
+    coverage_pct = len(covered) / len(all_req_ids) * 100 if all_req_ids else 0
+
+    coverage_detail = []
+    for r in design.requirements.requirements:
+        method = "open"
+        if r.id in req_to_checks:
+            method = "analysis/gate"
+        coverage_detail.append({
+            "id": r.id, "name": r.name, "category": r.category.value,
+            "method": method,
+            "gates": req_to_gates.get(r.id, []),
+            "checks": req_to_checks.get(r.id, []),
+        })
 
     testlog = TestLog.load(project)
     expected = {"B1", "B2", "B3", "F1", "F2"}
@@ -829,6 +1062,14 @@ def audit(
             "weakest_margins": gate_checks_ranked[:10],
             "missing_cards": missing,
             "completed_cards": sorted(completed),
+            "requirement_coverage": {
+                "total": len(all_req_ids),
+                "covered": len(covered),
+                "uncovered": len(uncovered),
+                "coverage_pct": round(coverage_pct, 1),
+                "uncovered_ids": uncovered,
+                "detail": coverage_detail,
+            },
         }, indent=2, sort_keys=True))
         return
 
@@ -860,6 +1101,22 @@ def audit(
     else:
         console.print("[green]all test cards completed[/green]")
 
+    console.print()
+    color = "green" if coverage_pct == 100 else "yellow"
+    console.print(
+        f"[bold]requirement coverage:[/bold] [{color}]{len(covered)}/{len(all_req_ids)} "
+        f"({coverage_pct:.0f}%)[/{color}]"
+    )
+    if uncovered:
+        t = Table(title=f"Requirements not verified by any gate ({len(uncovered)})")
+        for col in ("ID", "Name", "Category"):
+            t.add_column(col)
+        req_map = {r.id: r for r in design.requirements.requirements}
+        for rid in uncovered:
+            r = req_map[rid]
+            t.add_row(rid, r.name, r.category.value)
+        console.print(t)
+
     if missing:
         first = missing[0]
         console.print(f"\n[bold]next:[/bold] bench card {first}")
@@ -869,6 +1126,84 @@ def audit(
         )
     else:
         console.print("\n[bold]next:[/bold] all audits clear")
+
+
+@app.command()
+def correlation(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Correlation report: predicted vs measured across all bench/flight data."""
+    from droneforge.core.testlog import TestLog
+    from droneforge.verify.recompute import audit_provenance
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+    testlog = TestLog.load(project)
+
+    all_prov = audit_provenance(design, cdb)
+    prov_counts = {}
+    for e in all_prov:
+        p = e["provenance"]
+        prov_counts[p] = prov_counts.get(p, 0) + 1
+
+    latest = testlog.latest(design.design_hash())
+    all_corr = []
+    for card_id in sorted(latest):
+        entry = latest[card_id]
+        for cr in entry.correlation:
+            all_corr.append({
+                "card": card_id, "axis": cr.name,
+                "predicted": cr.predicted, "measured": cr.measured,
+                "delta_pct": cr.delta_pct, "band_pct": cr.band_pct,
+                "in_band": cr.ok,
+            })
+
+    out_of_band = [c for c in all_corr if not c["in_band"]]
+    mean_abs_err = (
+        sum(abs(c["delta_pct"]) for c in all_corr) / len(all_corr)
+        if all_corr else 0
+    )
+
+    if as_json:
+        print(json.dumps({
+            "provenance_summary": prov_counts,
+            "total_chain_params": len(all_prov),
+            "correlation_axes": len(all_corr),
+            "out_of_band": len(out_of_band),
+            "mean_abs_error_pct": round(mean_abs_err, 2),
+            "detail": all_corr,
+        }, indent=2, sort_keys=True))
+        return
+
+    console.print("[bold]provenance burn-down[/bold]")
+    for p in ("P0", "P1", "P2", "P3"):
+        n = prov_counts.get(p, 0)
+        if n:
+            color = "red" if p == "P0" else ("yellow" if p == "P1" else "green")
+            console.print(f"  [{color}]{p}: {n} params[/{color}]")
+
+    if not all_corr:
+        console.print("\n[dim]no bench/flight data yet — run test cards to populate[/dim]")
+        return
+
+    console.print(f"\n[bold]correlation ({len(all_corr)} axes)[/bold]")
+    t = Table()
+    for col in ("Card", "Axis", "Predicted", "Measured", "Δ%", "Band", ""):
+        t.add_column(col)
+    for c in all_corr:
+        status = "[green]OK[/green]" if c["in_band"] else "[red]OUT[/red]"
+        t.add_row(
+            c["card"], c["axis"], f"{c['predicted']:g}", f"{c['measured']:g}",
+            f"{c['delta_pct']:+.1f}%", f"±{c['band_pct']:g}%", status,
+        )
+    console.print(t)
+    console.print(f"  mean |Δ|: {mean_abs_err:.1f}%")
+    if out_of_band:
+        console.print(f"  [red]{len(out_of_band)} axis(es) out of band[/red]")
+    else:
+        console.print("  [green]all axes in band[/green]")
 
 
 @app.command()
@@ -1016,6 +1351,78 @@ def _gates_diff(a, b) -> list[str]:
         if g_a.provenance_floor != g_b.provenance_floor:
             lines.append(f"{gid} floor: {g_a.provenance_floor} -> {g_b.provenance_floor}")
     return lines
+
+
+@waiver_app.command("create")
+def waiver_create(
+    project: Path,
+    gate: str = typer.Argument(..., help="gate ID, e.g. G4"),
+    rationale: str = typer.Option(..., "--rationale", "-r"),
+    reviewer: str = typer.Option(..., "--reviewer"),
+    check: str = typer.Option("", "--check", help="specific check name (omit to waive entire gate)"),
+    requirement_ids: str = typer.Option("", "--reqs", help="comma-separated requirement IDs"),
+    conditions: str = typer.Option("", "--conditions", help="conditions for acceptance"),
+    expires: str = typer.Option("", "--expires", help="ISO expiry date, e.g. 2026-09-01T00:00:00+00:00"),
+):
+    """Create a waiver for a failing gate or check."""
+    from droneforge.core.waiver import create_waiver
+
+    design = _load_design(project)
+    req_list = [r.strip() for r in requirement_ids.split(",") if r.strip()]
+    w = create_waiver(
+        project, gate, rationale, reviewer,
+        check_name=check,
+        requirement_ids=req_list,
+        conditions=conditions,
+        expires_utc=expires,
+        design_hash=design.design_hash(),
+    )
+    console.print(f"[green]created {w.id}[/green] — {gate}"
+                  + (f".{check}" if check else "")
+                  + f" waived by {reviewer}")
+
+
+@waiver_app.command("list")
+def waiver_list(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json"),
+    all_: bool = typer.Option(False, "--all", help="include expired/withdrawn"),
+):
+    """List waivers for a project."""
+    from droneforge.core.waiver import WaiverLog
+
+    log = WaiverLog.load(project)
+    items = log.waivers if all_ else log.active()
+    if as_json:
+        print(json.dumps([w.model_dump() for w in items], indent=2))
+        return
+    if not items:
+        console.print("no active waivers")
+        return
+    t = Table(title=f"Waivers ({len(items)})")
+    for col in ("ID", "Gate", "Check", "Reviewer", "Status", "Rationale"):
+        t.add_column(col)
+    for w in items:
+        t.add_row(w.id, w.gate_id, w.check_name or "(gate)", w.reviewer,
+                  w.status, w.rationale[:60])
+    console.print(t)
+
+
+@waiver_app.command("withdraw")
+def waiver_withdraw(
+    project: Path,
+    waiver_id: str = typer.Argument(..., help="waiver ID, e.g. W001"),
+):
+    """Withdraw (deactivate) a waiver."""
+    from droneforge.core.waiver import WaiverLog
+
+    log = WaiverLog.load(project)
+    found = next((w for w in log.waivers if w.id == waiver_id), None)
+    if not found:
+        _fail(f"waiver {waiver_id} not found")
+    found.status = "withdrawn"
+    log.save(project)
+    console.print(f"[yellow]withdrawn {waiver_id}[/yellow]")
 
 
 req_app = typer.Typer(no_args_is_help=True)

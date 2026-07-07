@@ -1,5 +1,5 @@
-"""Tests for Month 1 trust-hardening features: requirement categories,
-gate traceability, df audit, df diff, df requirements report."""
+"""Tests for trust-hardening features: requirement categories, gate traceability,
+waivers, db audit, supplier metadata, df audit/diff/verify/correlation/requirements report."""
 
 import json
 
@@ -9,12 +9,13 @@ from droneforge.cli.main import app
 from droneforge.compiler import compile_requirements
 from droneforge.core.mission import MissionSpec
 from droneforge.core.requirements import RequirementCategory, RequirementStatus
+from droneforge.core.waiver import WaiverLog, create_waiver
 from droneforge.electrical import synthesize_harness
 from droneforge.search import run_search
 from droneforge.search.build import build_design
 from droneforge.verify import run_gates
-from droneforge.verify.gates import GateCheck
-from tests.conftest import FPV_YAML
+from droneforge.verify.gates import GateCheck, GateResult
+from tests.conftest import FPV_YAML, POWERLINE_YAML
 
 runner = CliRunner()
 
@@ -208,3 +209,404 @@ def test_requirements_report_command(tmp_path, geomag_mission, geomag_reqs):
     assert "power" in cats
     gated = [r for r in doc if r["gates"]]
     assert len(gated) > 0
+
+
+# --- Waiver schema & CLI ------------------------------------------------
+
+
+def test_waiver_create_and_withdraw(tmp_path):
+    w = create_waiver(tmp_path, "G4", "test rationale", "tester",
+                      check_name="mode placement", requirement_ids=["REQ-STR-001"])
+    assert w.id == "W001"
+    assert w.is_active
+
+    log = WaiverLog.load(tmp_path)
+    assert len(log.active()) == 1
+    assert len(log.active("G4")) == 1
+    assert len(log.active("G1")) == 0
+
+    log.waivers[0].status = "withdrawn"
+    log.save(tmp_path)
+    log2 = WaiverLog.load(tmp_path)
+    assert len(log2.active()) == 0
+
+
+def test_waiver_flips_failing_gate(db, geomag_design):
+    fake_gate = GateResult(
+        id="G99", name="test gate", status="FAIL",
+        checks=[
+            GateCheck(name="check_a", passed=False, measured="bad"),
+            GateCheck(name="check_b", passed=True, measured="good"),
+        ],
+    )
+    wlog = WaiverLog(waivers=[])
+    from droneforge.core.waiver import Waiver
+    wlog.waivers.append(Waiver(
+        id="W001", gate_id="G99", check_name="check_a",
+        rationale="test", reviewer="test",
+    ))
+    from droneforge.verify.gates import _apply_waivers
+    result = _apply_waivers(fake_gate, wlog.waivers)
+    assert result.status == "PASS"
+    assert result.severity == "waived"
+
+
+def test_waiver_does_not_flip_uncovered_failure():
+    from droneforge.core.waiver import Waiver
+    from droneforge.verify.gates import _apply_waivers
+
+    gate = GateResult(
+        id="G99", name="test", status="FAIL",
+        checks=[
+            GateCheck(name="check_a", passed=False),
+            GateCheck(name="check_b", passed=False),
+        ],
+    )
+    waivers = [Waiver(id="W1", gate_id="G99", check_name="check_a",
+                       rationale="partial", reviewer="me")]
+    result = _apply_waivers(gate, waivers)
+    assert result.status == "FAIL"
+
+
+def test_waiver_cli_commands(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "w.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["waiver", "list", str(proj)])
+    assert result.exit_code == 0
+    assert "no active waivers" in result.output
+
+    result = runner.invoke(app, [
+        "waiver", "create", str(proj), "G4",
+        "--rationale", "mode coupling concern",
+        "--reviewer", "Eng Lead",
+    ])
+    assert result.exit_code == 0
+    assert "W001" in result.output
+
+    result = runner.invoke(app, ["waiver", "list", str(proj)])
+    assert "G4" in result.output
+
+    result = runner.invoke(app, ["waiver", "withdraw", str(proj), "W001"])
+    assert result.exit_code == 0
+    assert "withdrawn" in result.output
+
+
+# --- Verify command ------------------------------------------------------
+
+
+def test_verify_command(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "v.db"
+    from droneforge.core.design import DesignLock
+    from droneforge.core.hashing import content_hash
+    from droneforge.db import ComponentDB
+    from droneforge.electrical import synthesize_harness as synth
+
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    harness, summary = synth(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    (proj / "mission.yaml").write_text(
+        open("projects/geomag-survey/mission.yaml").read()
+    )
+    lock = DesignLock(
+        design_hash=design.design_hash(), generator="test",
+        mission_hash=content_hash(geomag_mission.model_dump(mode="json")),
+        db_snapshot=cdb.snapshot_hash(),
+        template=design.template, template_version=design.template_version,
+        created_utc="2026-01-01T00:00:00+00:00",
+    )
+    (proj / "design.lock").write_text(lock.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["verify", str(proj), "--json",
+                                  "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+    doc = json.loads(result.output)
+    assert doc["status"] == "PASS"
+    assert doc["design_hash_match"] is True
+
+
+# --- Correlation command -------------------------------------------------
+
+
+def test_correlation_command_no_data(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "c.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["correlation", str(proj), "--db", str(db_path)])
+    assert result.exit_code == 0
+    assert "P0: 7 params" in result.output
+    assert "no bench/flight data" in result.output
+
+    result_json = runner.invoke(app, ["correlation", str(proj), "--json",
+                                      "--db", str(db_path)])
+    assert result_json.exit_code == 0
+    doc = json.loads(result_json.output)
+    assert doc["provenance_summary"]["P0"] == 7
+    assert doc["correlation_axes"] == 0
+
+
+# --- Audit coverage section -----------------------------------------------
+
+
+def test_audit_has_requirement_coverage(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "rc.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    from droneforge.electrical import synthesize_harness as synth
+    harness, summary = synth(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    report = run_gates(design, cdb)
+    (proj / "gates.json").write_text(report.model_dump_json(indent=2))
+
+    result_json = runner.invoke(app, ["audit", str(proj), "--json",
+                                      "--db", str(db_path)])
+    assert result_json.exit_code == 0
+    doc = json.loads(result_json.output)
+    rc = doc["requirement_coverage"]
+    assert rc["total"] == 33
+    assert rc["covered"] > 0
+    assert rc["coverage_pct"] > 0
+    assert len(rc["uncovered_ids"]) > 0
+    assert "REQ-PAY-001" in rc["uncovered_ids"]
+
+
+# --- FPV scout golden values -------------------------------------------
+
+
+def test_fpv_categories_and_gates(db):
+    mission = MissionSpec.from_yaml(FPV_YAML)
+    reqs = compile_requirements(mission)
+
+    by_cat = reqs.by_category()
+    assert RequirementCategory.magnetics not in by_cat
+    assert RequirementCategory.power in by_cat
+
+    res = run_search(db, mission, reqs)
+    assert res.detail is not None
+    design = build_design("fpv", mission, reqs, res.detail, db, db.snapshot_hash())
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    report = run_gates(design, db)
+    for g in report.results:
+        if g.id != "G8":
+            assert g.status == "PASS", f"FPV {g.id} failed: {g.deltas}"
+    g2 = next(r for r in report.results if r.id == "G2")
+    assert any(c.name == "endurance" for c in g2.checks)
+    g6 = next(r for r in report.results if r.id == "G6")
+    assert not g6.requirement_ids
+
+
+# --- Powerline inspection golden values --------------------------------
+
+
+def test_powerline_categories_and_gates(db):
+    mission = MissionSpec.from_yaml(POWERLINE_YAML)
+    reqs = compile_requirements(mission)
+
+    by_cat = reqs.by_category()
+    assert RequirementCategory.magnetics not in by_cat
+    assert RequirementCategory.performance in by_cat
+
+    res = run_search(db, mission, reqs)
+    assert res.detail is not None
+    design = build_design("pwr", mission, reqs, res.detail, db, db.snapshot_hash())
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    report = run_gates(design, db)
+    for g in report.results:
+        if g.id != "G8":
+            assert g.status == "PASS", f"Powerline {g.id} failed: {g.deltas}"
+    assert len(report.results) == 8
+
+
+# --- DB audit command ---------------------------------------------------
+
+
+def test_db_audit_command(tmp_path):
+    db_path = tmp_path / "audit.db"
+    from droneforge.db import ComponentDB
+    ComponentDB.open_or_seed(db_path)
+
+    result = runner.invoke(app, ["db", "audit", "--db", str(db_path)])
+    assert result.exit_code == 0
+    assert "component database" in result.output
+    assert "provenance distribution" in result.output
+    assert "P0:" in result.output
+    assert "bench test priority" in result.output
+
+
+def test_db_audit_json(tmp_path):
+    db_path = tmp_path / "audit.db"
+    from droneforge.db import ComponentDB
+    ComponentDB.open_or_seed(db_path)
+
+    result = runner.invoke(app, ["db", "audit", "--json", "--db", str(db_path)])
+    assert result.exit_code == 0
+    doc = json.loads(result.output)
+    assert doc["total_components"] == 40
+    assert doc["by_kind"]["motor"] == 7
+    assert doc["provenance_totals"]["P0"] == 212
+    assert len(doc["bench_priority"]) == 10
+    assert len(doc["motor_prop_gaps"]) > 0
+    assert all(c["p0_count"] > 0 for c in doc["components"])
+
+
+# --- Supplier metadata ---------------------------------------------------
+
+
+def test_supplier_metadata_fields():
+    from droneforge.core.components import Motor
+
+    m = Motor(
+        id="test.motor", mpn="TEST-1", manufacturer="TestCo",
+        mass={"magnitude": 100, "unit": "g"},
+        kv={"magnitude": 380, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=6,
+        prop_min={"magnitude": 10, "unit": "in"},
+        prop_max={"magnitude": 16, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+        vendor="GetFPV",
+        region="US",
+        lead_time_days=5,
+        moq=1,
+        price_timestamp="2026-07-01",
+        datasheet_uri="https://store.tmotor.com/test.pdf",
+    )
+    assert m.vendor == "GetFPV"
+    assert m.region == "US"
+    assert m.lead_time_days == 5
+    assert m.moq == 1
+    assert m.price_timestamp == "2026-07-01"
+    assert m.datasheet_uri == "https://store.tmotor.com/test.pdf"
+
+    d = m.model_dump()
+    assert d["vendor"] == "GetFPV"
+    assert d["lead_time_days"] == 5
+
+
+def test_supplier_metadata_defaults():
+    from droneforge.core.components import Battery
+
+    b = Battery(
+        id="test.batt", mpn="TEST-B1", manufacturer="TestBatt",
+        mass={"magnitude": 500, "unit": "g"},
+        chemistry="LiPo", s=6, p=1,
+        capacity={"magnitude": 5000, "unit": "mAh"},
+        c_rate_cont=25.0, c_rate_burst=50.0,
+        r_int={"magnitude": 10, "unit": "mohm"},
+        v_cell_max={"magnitude": 4.2, "unit": "V"},
+        v_cell_nom={"magnitude": 3.7, "unit": "V"},
+        v_cell_min_loaded={"magnitude": 3.3, "unit": "V"},
+        max_cell_temp={"magnitude": 60, "unit": "degC"},
+    )
+    assert b.vendor == ""
+    assert b.region == ""
+    assert b.lead_time_days is None
+    assert b.moq is None
+    assert b.price_timestamp == ""
+    assert b.datasheet_uri == ""
+
+
+# --- Calibration metadata in measurements --------------------------------
+
+
+def test_measurement_calibration_metadata(tmp_path):
+    db_path = tmp_path / "cal.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+
+    motor_id = "motor.tmotor.mn705s-kv125"
+    cdb.add_measurement(
+        motor_id, rig="thrust_stand",
+        summary={"test": True},
+        operator="test_pilot",
+        calibration_date="2026-06-15",
+        calibration_ref="CAL-2026-042",
+        environment="indoor, 22C, 1013 hPa",
+    )
+
+    meas = cdb.measurements(motor_id)
+    assert len(meas) == 1
+    m = meas[0]
+    assert m["operator"] == "test_pilot"
+    assert m["calibration_date"] == "2026-06-15"
+    assert m["calibration_ref"] == "CAL-2026-042"
+    assert m["environment"] == "indoor, 22C, 1013 hPa"
+
+
+def test_measurement_calibration_defaults(tmp_path):
+    db_path = tmp_path / "cal2.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+
+    cdb.add_measurement("motor.tmotor.mn705s-kv125", rig="thrust_stand",
+                        summary={"test": True})
+    m = cdb.measurements("motor.tmotor.mn705s-kv125")[0]
+    assert m["operator"] is None
+    assert m["calibration_date"] is None
+    assert m["calibration_ref"] is None
+    assert m["environment"] is None
+
+
+def test_db_migration_adds_columns(tmp_path):
+    """Existing DBs without calibration columns should migrate transparently."""
+    import sqlite3
+    db_path = tmp_path / "old.db"
+    conn = sqlite3.connect(db_path)
+    conn.executescript("""
+    CREATE TABLE components (
+        id TEXT PRIMARY KEY, kind TEXT NOT NULL, mpn TEXT NOT NULL,
+        manufacturer TEXT NOT NULL, status TEXT NOT NULL, body TEXT NOT NULL
+    );
+    CREATE TABLE measurements (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        component_id TEXT NOT NULL, rig TEXT NOT NULL,
+        design_hash TEXT, data_uri TEXT,
+        created_utc TEXT NOT NULL, summary TEXT NOT NULL
+    );
+    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    """)
+    conn.close()
+
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB(db_path)
+    cols = {
+        r[1] for r in cdb.conn.execute("PRAGMA table_info(measurements)").fetchall()
+    }
+    assert "operator" in cols
+    assert "calibration_date" in cols
+    assert "calibration_ref" in cols
+    assert "environment" in cols

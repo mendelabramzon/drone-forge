@@ -7,6 +7,48 @@
       "id": "G1",
       "name": "Mass & CG",
       "status": "PASS",
+      "requirement_ids": [
+        "REQ-MAS-001",
+        "REQ-MAS-002",
+        "REQ-MAS-003"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "ledger closure",
+          "requirement_ids": [
+            "REQ-MAS-002"
+          ],
+          "passed": true,
+          "measured": "-0.04%",
+          "limit": "+/-2%",
+          "margin": "+98% of budget",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "CG offset",
+          "requirement_ids": [
+            "REQ-MAS-003"
+          ],
+          "passed": true,
+          "measured": "0.01 mm",
+          "limit": "5 mm",
+          "margin": "+5.0 mm",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "inertia sanity",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "Izz 0.002",
+          "limit": "0.95 x max(Ixx, Iyy) = 0.001",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        }
+      ],
       "margins": [
         "ledger 1.414 kg vs MTOW 1.415 kg (-0.04%, limit +/-2%)",
         "CG offset 0.01 mm (limit 5 mm); CG z -11.7 mm",
@@ -34,6 +76,51 @@
       "id": "G2",
       "name": "Power & endurance",
       "status": "PASS",
+      "requirement_ids": [
+        "REQ-PWR-001",
+        "REQ-PWR-002",
+        "REQ-PWR-007",
+        "REQ-PRF-001"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "hover throttle",
+          "requirement_ids": [
+            "REQ-PWR-001"
+          ],
+          "passed": true,
+          "measured": "18%",
+          "limit": "55%",
+          "margin": "+68%",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "thrust ratio",
+          "requirement_ids": [
+            "REQ-PWR-002"
+          ],
+          "passed": true,
+          "measured": "5.67",
+          "limit": "2.0",
+          "margin": "+3.67",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "endurance",
+          "requirement_ids": [
+            "REQ-PRF-001"
+          ],
+          "passed": true,
+          "measured": "21.6 min",
+          "limit": "6 min",
+          "margin": "+15.6 min",
+          "severity": "blocker",
+          "detail": ""
+        }
+      ],
       "margins": [
         "hover throttle (thrust fraction) 18% (limit 55%)",
         "thrust ratio 5.67 (min 2.0)",
@@ -57,6 +144,48 @@
       "id": "G3",
       "name": "Thermal (hot-day steady state)",
       "status": "PASS",
+      "requirement_ids": [
+        "REQ-THM-001"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "thermal ESC",
+          "requirement_ids": [
+            "REQ-THM-001"
+          ],
+          "passed": true,
+          "measured": "60 C",
+          "limit": "90 C",
+          "margin": "+30 K",
+          "severity": "blocker",
+          "detail": "3.2 W loss, R_th 8.0"
+        },
+        {
+          "name": "thermal motor winding",
+          "requirement_ids": [
+            "REQ-THM-001"
+          ],
+          "passed": true,
+          "measured": "45 C",
+          "limit": "125 C",
+          "margin": "+80 K",
+          "severity": "blocker",
+          "detail": "2.0 W loss (Cu x1.35)"
+        },
+        {
+          "name": "thermal battery",
+          "requirement_ids": [
+            "REQ-THM-001"
+          ],
+          "passed": true,
+          "measured": "40 C",
+          "limit": "60 C",
+          "margin": "+20 K",
+          "severity": "blocker",
+          "detail": "3.1 W I^2R, +4.9 K adiabatic over the mission"
+        }
+      ],
       "margins": [
         "ESC: 60 C steady vs limit 90 C (margin 30 K; 3.2 W loss, R_th 8.0)",
         "motor winding: 45 C steady vs limit 125 C (margin 80 K; 2.0 W loss (Cu x1.35))",
@@ -73,6 +202,37 @@
       "id": "G4",
       "name": "Frequency placement",
       "status": "PASS",
+      "requirement_ids": [
+        "REQ-STR-001",
+        "REQ-STR-002"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "mode placement",
+          "requirement_ids": [
+            "REQ-STR-001"
+          ],
+          "passed": true,
+          "measured": "350.9 Hz",
+          "limit": "clear all ±15% bands",
+          "margin": "+18% from nearest band",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "control floor",
+          "requirement_ids": [
+            "REQ-STR-001"
+          ],
+          "passed": true,
+          "measured": "350.9 Hz",
+          "limit": "12.0 Hz",
+          "margin": "+338.9 Hz",
+          "severity": "blocker",
+          "detail": ""
+        }
+      ],
       "margins": [
         "hover 1P 259.1 Hz; exclusion bands: 1P hover dwell [220.2, 298.0] Hz; 3P blade-pass [660.7, 893.9] Hz",
         "boom/arm f1 350.9 Hz (printed arm 12x18 mm): clears all bands, margin +18%",
@@ -101,6 +261,63 @@
       "id": "G5",
       "name": "Electrical margins",
       "status": "PASS",
+      "requirement_ids": [
+        "REQ-ELC-001",
+        "REQ-ELC-002",
+        "REQ-ELC-004",
+        "REQ-PWR-008"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "ESC current rating",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": true,
+          "measured": "45 A",
+          "limit": "1.3x 16.7 = 21.7 A",
+          "margin": "+23.3 A",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "harness voltage drop",
+          "requirement_ids": [
+            "REQ-ELC-002"
+          ],
+          "passed": true,
+          "measured": "0.9%",
+          "limit": "2%",
+          "margin": "+1.1 pp",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "sag floor",
+          "requirement_ids": [
+            "REQ-ELC-004"
+          ],
+          "passed": true,
+          "measured": "+1.75 V margin",
+          "limit": ">= 0 V",
+          "margin": "+1.75 V",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "C-rate",
+          "requirement_ids": [
+            "REQ-PWR-008"
+          ],
+          "passed": true,
+          "measured": "4.6C",
+          "limit": "25C",
+          "margin": "+20.4C",
+          "severity": "blocker",
+          "detail": ""
+        }
+      ],
       "margins": [
         "ESC 45 A vs 1.3x motor max-cont 21.7 A",
         "harness dV at max continuous 0.20 V = 0.9% of bus (limit 2%)",
@@ -123,6 +340,20 @@
       "id": "G6",
       "name": "Harness & magnetics",
       "status": "PASS",
+      "requirement_ids": [],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "twist policy",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "all power nets twisted",
+          "limit": "all power nets twisted",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        }
+      ],
       "margins": [
         "loop ledger: 13 nets, wiring residual moment 17.37 mA*m^2",
         "magnetic_clean not requested: ledger informative only"
@@ -139,6 +370,9 @@
       "id": "G7",
       "name": "DFM & printability",
       "status": "PASS",
+      "requirement_ids": [],
+      "severity": "blocker",
+      "checks": [],
       "margins": [
         "template printed-quad-mini v0.1.0 (fdm)",
         "sized: printed arm 12x18 mm: f1 351 Hz, SF 12.4"
@@ -154,6 +388,11 @@
       "id": "G8",
       "name": "SITL virtual flight",
       "status": "SKIP",
+      "requirement_ids": [
+        "REQ-SIM-001"
+      ],
+      "severity": "blocker",
+      "checks": [],
       "margins": [
         "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain"
       ],

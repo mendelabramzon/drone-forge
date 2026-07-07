@@ -65,7 +65,7 @@ def _measured_section(design: Design, testlog) -> str:
 
 
 def build_report(design: Design, db, gates: GateReport, out_dir: Path,
-                 created_utc: str, testlog=None) -> list[Path]:
+                 created_utc: str, testlog=None, waivers=None) -> list[Path]:
     s = design.sizing
     achieved = _achieved_map(design, gates)
 
@@ -132,6 +132,41 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         for e in audit_provenance(design, db) if e["provenance"] == "P0"
     ]
 
+    req_to_gates: dict[str, list[str]] = {}
+    for g in gates.results:
+        for rid in g.requirement_ids:
+            req_to_gates.setdefault(rid, []).append(g.id)
+    all_reqs = design.requirements.requirements
+    covered = [r for r in all_reqs if r.id in req_to_gates]
+    uncovered = [r for r in all_reqs if r.id not in req_to_gates]
+    cov_pct = len(covered) / len(all_reqs) * 100 if all_reqs else 0
+    coverage_section = (
+        "<h2>Requirement coverage</h2>"
+        f"<p>{len(covered)}/{len(all_reqs)} requirements ({cov_pct:.0f}%) "
+        "verified by gate analysis.</p>"
+    )
+    if uncovered:
+        uncov_rows = [[r.id, r.name, r.category.value] for r in uncovered]
+        coverage_section += table(["ID", "Name", "Category"], uncov_rows,
+                                  ["p0"] * len(uncov_rows))
+
+    waiver_section = ""
+    if waivers and waivers.active():
+        waiver_rows = [
+            [w.id, w.gate_id, w.check_name or "(gate)", w.reviewer,
+             w.rationale, w.conditions or "—",
+             w.expires_utc or "none"]
+            for w in waivers.active()
+        ]
+        waiver_section = (
+            "<h2>Active waivers</h2>"
+            "<p class='small'>Waivers are formal risk acceptances. A waived "
+            "gate check passes with severity 'waived' instead of blocking "
+            "artifacts.</p>"
+            + table(["ID", "Gate", "Check", "Reviewer", "Rationale",
+                     "Conditions", "Expires"], waiver_rows, ["p0"] * len(waiver_rows))
+        )
+
     body = (
         "<h2>Vehicle</h2>"
         + table(["", ""], [
@@ -157,6 +192,8 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         "limits, and margins. Failed checks are highlighted.</p>"
         + table(["Gate", "Check", "Requirement", "Status", "Measured", "Limit", "Margin"],
                 check_rows, check_cls)
+        + waiver_section
+        + coverage_section
         + "<h2>Mass budget</h2>" + table(["Category", "Mass", "Share"], mass_rows)
         + "<h2>Operating points</h2>"
         + table(["Point", "T/rotor", "RPM", "I motor", "I bus", "P elec",

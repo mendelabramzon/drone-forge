@@ -220,6 +220,9 @@ def ingest_thrust_csv(
     esc_efficiency: float = 0.97,
     project: str | Path | None = None,
     operator: str | None = None,
+    calibration_date: str | None = None,
+    calibration_ref: str | None = None,
+    environment: str | None = None,
 ) -> IngestResult:
     motor = db.get(component_id)
     if motor.kind != "motor":
@@ -309,6 +312,8 @@ def ingest_thrust_csv(
             "correlation": [r.__dict__ for r in result.correlation],
         },
         design_hash=design_hash, data_uri=str(csv_path),
+        operator=operator, calibration_date=calibration_date,
+        calibration_ref=calibration_ref, environment=environment,
     )
 
     if project is not None and design_hash is not None:
