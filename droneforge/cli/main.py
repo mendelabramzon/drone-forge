@@ -329,6 +329,59 @@ def ingest_battery(
         )
 
 
+@ingest_app.command("flight")
+def ingest_flight(
+    log_file: Path,
+    project: Path = typer.Option(None, help="bind to this project's design/cards"),
+    operator: str = typer.Option(None, help="who flew (testlog)"),
+):
+    """ArduPilot .bin (or GCS CSV) -> hover power/endurance vs card F1."""
+    from droneforge.ingest import ingest_flight_log
+
+    cards, usable_wh, rho_d, design_hash = None, None, None, None
+    if project is not None:
+        design_hash = _load_lock(project).design_hash
+        design = _load_design(project)
+        usable_wh = design.sizing.usable_energy.to("W*hr").magnitude
+        rho_d = design.sizing.rho_design.to("kg/m^3").magnitude
+        cpath = project / "out" / "test_cards" / "cards.json"
+        if cpath.exists():
+            cards = json.loads(cpath.read_text())
+    try:
+        result = ingest_flight_log(
+            log_file, cards, usable_energy_wh=usable_wh, rho_design=rho_d,
+            design_hash=design_hash, project=project, operator=operator,
+        )
+    except (ValueError, RuntimeError) as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(2)
+    console.print(
+        f"[green]hover window[/green] {result.duration_s:.0f} s "
+        f"(t={result.hover_t0:.0f}..{result.hover_t1:.0f} s"
+        + (f", alt {result.mean_alt_m:.0f} m" if result.mean_alt_m is not None else "")
+        + f"): {result.mean_power_w:.0f} W, {result.mean_current_a:.1f} A "
+        f"at {result.mean_voltage_v:.1f} V"
+    )
+    if result.endurance_extrap_min:
+        console.print(
+            f"  endurance extrapolated to design density: "
+            f"{result.endurance_extrap_min:.1f} min"
+        )
+    _print_correlation(result.correlation)
+    for n in result.notes:
+        console.print(f"  [dim]{n}[/dim]")
+    if project is not None and result.correlation:
+        console.print(f"  testlog: recorded F1 -> {project}/testlog.json")
+    elif project is None:
+        console.print("  [dim]analysis only — pass --project to correlate "
+                      "against card F1 and record it[/dim]")
+    if result.correlation and not result.all_within_band:
+        console.print(
+            "[yellow]outside tolerance band -> the model or the build is off; "
+            "check B1/B2 first, then `df regate`[/yellow]"
+        )
+
+
 @db_app.command("init")
 def db_init(db: str = typer.Option(None, "--db")):
     """Create and seed the component DB."""
