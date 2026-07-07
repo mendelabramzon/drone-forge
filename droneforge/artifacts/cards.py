@@ -1,0 +1,187 @@
+"""Test cards with pre-filled predictions — the build-test-fix contract (§4.8).
+
+Tolerance bands come from the software-stack correlation matrix (Table 7.1):
+thrust/power ±5%, motor model ±10%, battery pulse ±30 mV/cell, system
+energy ±8%, modal ±5%.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from droneforge.artifacts.common import html_page, table, write_json, write_text
+from droneforge.core.design import Design
+from droneforge.core.units import qty
+from droneforge.kernels import powertrain as kpow
+from droneforge.verify.gates import _t_max_n
+
+
+def _bench_points(design: Design, db) -> list[dict]:
+    """Thrust-stand predictions at 25/50/75/100% of max thrust, nominal bus."""
+    motor = db.get(design.selection("motor").component_id)
+    prop = db.get(design.selection("prop").component_id)
+    battery = db.get(design.selection("battery").component_id)
+    series = design.selection("battery").qty
+    v_nom = battery.v_nominal * series
+    tmax_sl = kpow.max_thrust_at_voltage(
+        rho=design.sizing.rho_sl.q, prop_diameter=prop.diameter.q,
+        c_t=prop.c_t, c_p=prop.c_p, kv=motor.kv.q, r_phase=motor.r_phase.q,
+        i0=motor.i0.q, bus_voltage=qty(v_nom, "V"),
+        max_current=motor.max_current.q, max_power=motor.max_power.q,
+    ).magnitude
+    pts = []
+    for frac in (0.25, 0.50, 0.75, 1.00):
+        cp = kpow.solve_chain(
+            thrust_per_rotor=qty(tmax_sl * frac, "N"), rho=design.sizing.rho_sl.q,
+            prop_diameter=prop.diameter.q, c_t=prop.c_t, c_p=prop.c_p,
+            kv=motor.kv.q, r_phase=motor.r_phase.q, i0=motor.i0.q,
+            esc_efficiency=db.get(design.selection("esc").component_id).efficiency,
+            ocv_pack=qty(v_nom, "V"), r_pack=qty(0.0, "ohm"),
+            n_rotors=1, aux_power=qty(0, "W"),
+        )
+        pts.append({
+            "thrust_frac_of_max": frac,
+            "thrust_gf": round(tmax_sl * frac / 9.80665 * 1000.0, 0),
+            "rpm": round(cp.rotor_speed.magnitude, 0),
+            "motor_current_a": round(cp.motor_current.magnitude, 2),
+            "electrical_power_w": round(cp.esc_input_power.magnitude, 1),
+            "duty": round(cp.throttle, 3),
+        })
+    return pts
+
+
+def make_cards(design: Design, db) -> list[dict]:
+    s = design.sizing
+    battery = db.get(design.selection("battery").component_id)
+    series = design.selection("battery").qty
+    cells = battery.s * series
+    r_pack_mohm = battery.r_int.q.to("mohm").magnitude * series
+    cards: list[dict] = []
+
+    cards.append({
+        "id": "B1", "title": "Thrust stand — motor+prop string", "rig": "thrust_stand",
+        "applies_to": design.selection("motor").component_id,
+        "procedure": [
+            "Mount motor+prop on the stand with the flight ESC and a shop supply "
+            f"at {battery.v_nominal * series:.1f} V (nominal bus).",
+            "Sweep to each predicted thrust point, hold 10 s, log thrust/current/rpm.",
+            "Sea-level ISA assumed; record density (baro+temp) for correction.",
+        ],
+        "predictions": _bench_points(design, db),
+        "tolerances": {"thrust_power_pct": 5, "current_pct": 10, "rpm_pct": 5},
+        "pass": "all points within band -> component params upgrade to P2",
+    })
+    cards.append({
+        "id": "B2", "title": "Battery pack pulse DC-IR", "rig": "cycler",
+        "applies_to": design.selection("battery").component_id,
+        "procedure": [
+            "Charge full, rest 1 h at 20-25 C.",
+            "10 s discharge pulses at 1C and 5C at 80/50/30% SoC; log V, I, T.",
+        ],
+        "predictions": [{
+            "r0_mohm_pack": round(r_pack_mohm, 1),
+            "sag_v_at_1c": round(battery.capacity.q.to("Ah").magnitude * 1
+                                 * r_pack_mohm / 1000.0, 2),
+            "sag_v_at_5c": round(battery.capacity.q.to("Ah").magnitude * 5
+                                 * r_pack_mohm / 1000.0, 2),
+        }],
+        "tolerances": {"v_per_cell_mv": 30},
+        "pass": f"pulse voltage within ±30 mV/cell x {cells} cells of the ECM",
+    })
+    cards.append({
+        "id": "B3", "title": "Hover-point string power", "rig": "thrust_stand",
+        "applies_to": design.selection("motor").component_id,
+        "procedure": [
+            f"Command thrust {s.hover.thrust_per_rotor.q.to('N').magnitude / 9.80665 * 1000:.0f} gf "
+            "(per-rotor hover, SL) and hold 60 s.",
+        ],
+        "predictions": [{
+            "motor_current_a": round(s.hover.motor_current.q.to("A").magnitude, 2),
+            "electrical_power_w": round(
+                s.hover.electrical_power.q.to("W").magnitude / s.n_rotors, 1),
+            "rpm": round(s.hover.rotor_speed.q.to("rpm").magnitude, 0),
+        }],
+        "tolerances": {"power_pct": 5, "current_pct": 10},
+        "pass": "within band; else the chain model or the part is off — investigate before flight",
+    })
+    cards.append({
+        "id": "F1", "title": "Hover flight — power & endurance", "rig": "flight",
+        "applies_to": "vehicle",
+        "procedure": [
+            "Full pack, calm morning, hover at 5 m AGL until BATT_LOW failsafe.",
+            "Log dataflash; compare bus power and total hover time.",
+        ],
+        "predictions": [{
+            "hover_power_w": round(s.hover.electrical_power.q.to("W").magnitude, 0),
+            "hover_bus_current_a": round(s.hover.bus_current.q.to("A").magnitude, 1),
+            "hover_duty": round(s.hover.throttle, 3),
+            "endurance_min_design_density": round(s.endurance.q.to("min").magnitude, 1),
+        }],
+        "tolerances": {"energy_pct": 8},
+        "pass": "endurance and mean power within ±8% -> virtual-flight model correlated",
+    })
+    boom_f1 = None
+    if any(sel.role == "tube_boom" for sel in design.selections):
+        boom_f1 = None  # printed in gate details; hammer test targets G4 value
+    cards.append({
+        "id": "F2", "title": "Structural modes — hammer test", "rig": "shaker",
+        "applies_to": "airframe",
+        "procedure": [
+            "Accelerometer at boom tip; tap root; FFT first bending mode per arm.",
+        ],
+        "predictions": [{
+            "boom_f1_hz": "see gate G4 margins",
+            "notch_center_hz": round(
+                s.hover_hot_high.rotor_speed.q.to("rpm").magnitude / 60.0, 1),
+        }],
+        "tolerances": {"frequency_pct": 5},
+        "pass": "measured f1 within ±5% of model; update tube E (P2) otherwise",
+    })
+    if design.mission.constraints.magnetic_clean:
+        budget = design.requirements.value("REQ-MAG-001").to("nT").magnitude
+        cards.append({
+            "id": "F3", "title": "Magnetic signature — wooden rig", "rig": "signature",
+            "applies_to": "vehicle",
+            "procedure": [
+                "Vehicle on wooden rig at hover current; magnetometer at "
+                "1/2/3/4/5 m offsets, all headings.",
+            ],
+            "predictions": [{
+                "b_at_standoff_nt": "see gate G6 margins",
+                "budget_nt": budget,
+            }],
+            "tolerances": {"model_accuracy": "factor 2 pre-correlation, ±30% after"},
+            "pass": f"|B| p-p at the flight standoff < {budget} nT",
+        })
+    return cards
+
+
+def build_cards(design: Design, db, out_dir: Path) -> list[Path]:
+    cards = make_cards(design, db)
+    payload = {"design_hash": design.design_hash(), "project": design.project,
+               "cards": cards}
+    j = out_dir / "test_cards" / "cards.json"
+    write_json(j, payload)
+
+    parts = []
+    for c in cards:
+        pred_rows = []
+        for p in c["predictions"]:
+            for k, v in p.items():
+                pred_rows.append([k, str(v)])
+        parts.append(
+            f"<div class='stepbox'><h2>{c['id']} — {c['title']}</h2>"
+            f"<p class='small'>rig: {c['rig']} · applies to: {c['applies_to']}</p>"
+            "<ol>" + "".join(f"<li>{s}</li>" for s in c["procedure"]) + "</ol>"
+            + table(["prediction", "value"], pred_rows)
+            + f"<p><b>Tolerance:</b> {c['tolerances']}</p>"
+            + f"<p><b>Pass:</b> {c['pass']}</p></div>"
+        )
+    h = out_dir / "test_cards" / "cards.html"
+    write_text(h, html_page(
+        f"Test cards — {design.project}",
+        "\n".join(parts),
+        f"design {design.design_hash()[:23]} · predictions are the contract: "
+        "outside band = fix the model or the build, never the log",
+    ))
+    return [j, h]

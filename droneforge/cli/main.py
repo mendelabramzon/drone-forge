@@ -1,0 +1,342 @@
+"""`df` — the DRONEFORGE CLI (§7): new · compile · gate · artifacts · ingest · db."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from droneforge import GENERATOR, __version__
+
+app = typer.Typer(add_completion=False, no_args_is_help=True, rich_markup_mode=None)
+db_app = typer.Typer(no_args_is_help=True)
+ingest_app = typer.Typer(no_args_is_help=True)
+app.add_typer(db_app, name="db", help="Component database")
+app.add_typer(ingest_app, name="ingest", help="Test-loop ingestion (L8)")
+console = Console()
+
+
+def _db_path(override: str | None = None) -> Path:
+    return Path(override or os.environ.get("DF_DB", "droneforge.db"))
+
+
+def _open_db(override: str | None = None):
+    from droneforge.db import ComponentDB
+
+    return ComponentDB.open_or_seed(_db_path(override))
+
+
+def _load_design(project: Path):
+    from droneforge.core.design import Design
+
+    dpath = project / "design.json"
+    if not dpath.exists():
+        console.print(f"[red]no design.json in {project} — run `df compile` first[/red]")
+        raise typer.Exit(2)
+    return Design.model_validate_json(dpath.read_text())
+
+
+def _load_lock(project: Path):
+    from droneforge.core.design import DesignLock
+
+    lpath = project / "design.lock"
+    if not lpath.exists():
+        console.print(f"[red]no design.lock in {project}[/red]")
+        raise typer.Exit(2)
+    return DesignLock.model_validate_json(lpath.read_text())
+
+
+MISSION_TEMPLATE = """# DRONEFORGE mission spec — everything else is derived (L2).
+mission: my_mission
+payload:
+  mass: 500 g
+  power: 10 W
+  carriage: mounted        # mounted | towed
+endurance: 20 min
+environment:
+  wind: 8 m/s
+  temp: [-10, 40]          # degC
+  altitude_max: 1500 m
+speeds:
+  survey: 5 m/s
+transport: none            # none | single_case_23kg | two_cases_23kg
+constraints:
+  magnetic_clean: false
+preferences:
+  n_rotors: [4, 6]
+"""
+
+
+@app.command()
+def new(directory: Path):
+    """Create a project directory with a mission.yaml skeleton."""
+    directory.mkdir(parents=True, exist_ok=False)
+    (directory / "mission.yaml").write_text(MISSION_TEMPLATE)
+    console.print(f"[green]created[/green] {directory}/mission.yaml — edit it, then `df compile {directory}`")
+
+
+@app.command()
+def compile(  # noqa: A001
+    project: Path,
+    pick: str = typer.Option(None, help="candidate key to select instead of the policy"),
+    db: str = typer.Option(None, "--db", help="component DB path (default ./droneforge.db)"),
+):
+    """mission.yaml -> requirements -> search -> sized design (+ lock)."""
+    from droneforge.compiler import compile_requirements
+    from droneforge.core.hashing import content_hash, file_hash
+    from droneforge.core.design import DesignLock
+    from droneforge.core.mission import MissionSpec
+    from droneforge.electrical import synthesize_harness
+    from droneforge.search import run_search
+    from droneforge.search.build import build_design
+
+    cdb = _open_db(db)
+    mission = MissionSpec.from_yaml(project / "mission.yaml")
+    reqs = compile_requirements(mission)
+    (project / "requirements.json").write_text(reqs.model_dump_json(indent=2) + "\n")
+    console.print(f"requirements: [bold]{len(reqs.requirements)}[/bold] compiled")
+
+    res = run_search(cdb, mission, reqs, pick=pick)
+    feasible = [c for c in res.candidates if c.feasible]
+    (project / "candidates.json").write_text(
+        json.dumps([asdict(c) for c in res.candidates], indent=2, sort_keys=True) + "\n"
+    )
+
+    t = Table(title=f"Pareto set — {len(res.candidates)} combos, {len(feasible)} feasible")
+    for col in ("", "candidate", "MTOW", "endur", "hover thr", "P hover", "f1", "cost"):
+        t.add_column(col)
+    for c in res.pareto[:10]:
+        star = "→" if res.detail and c.key() == res.detail.candidate.key() else ""
+        t.add_row(
+            star, c.key(), f"{c.mtow_kg:.2f} kg", f"{c.endurance_min:.1f} min",
+            f"{c.hover_throttle:.0%}", f"{c.hover_power_w:.0f} W",
+            f"{c.boom_f1_hz:.0f} Hz", f"${c.cost_usd:,.0f}",
+        )
+    console.print(t)
+
+    if res.detail is None:
+        console.print("[red]no feasible candidate[/red] — top blockers:")
+        from collections import Counter
+
+        blockers = Counter(r for c in res.candidates for r in c.fail_reasons)
+        for reason, n in blockers.most_common(8):
+            console.print(f"  [yellow]{n:3d}x[/yellow] {reason}")
+        raise typer.Exit(3)
+
+    design = build_design(project.name, mission, reqs, res.detail, cdb, cdb.snapshot_hash())
+    harness, summary = synthesize_harness(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+    (project / "design.json").write_text(design.model_dump_json(indent=2) + "\n")
+
+    lock = DesignLock(
+        design_hash=design.design_hash(),
+        generator=GENERATOR,
+        mission_hash=content_hash(mission.model_dump(mode="json")),
+        db_snapshot=cdb.snapshot_hash(),
+        template=design.template,
+        template_version=design.template_version,
+        created_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    )
+    (project / "design.lock").write_text(lock.model_dump_json(indent=2) + "\n")
+    console.print(
+        f"[green]compiled[/green] {res.detail.candidate.key()}\n"
+        f"  design {lock.design_hash[:31]}…  ->  design.json + design.lock"
+    )
+
+
+@app.command()
+def gate(project: Path, db: str = typer.Option(None, "--db")):
+    """Run verification gates G1-G8 against the compiled design."""
+    from droneforge.verify import run_gates
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+    report = run_gates(design, cdb)
+    (project / "gates.json").write_text(report.model_dump_json(indent=2) + "\n")
+
+    t = Table(title=f"Gates — {design.project} ({report.design_hash[:23]}…)")
+    t.add_column("gate")
+    t.add_column("status")
+    t.add_column("margins / deltas", overflow="fold")
+    for g in report.results:
+        color = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}[g.status]
+        text = "\n".join(g.margins)
+        if g.deltas:
+            text += "\n" + "\n".join(f"Δ {d}" for d in g.deltas)
+        t.add_row(f"{g.id} {g.name}", f"[{color}]{g.status}[/{color}]", text)
+    console.print(t)
+    if not report.ok:
+        console.print("[red]FAIL — deltas above go back to search (L3); artifacts are blocked[/red]")
+        raise typer.Exit(4)
+    if report.skipped:
+        console.print("[yellow]note: skipped gates above (SITL not installed?)[/yellow]")
+
+
+@app.command()
+def artifacts(
+    project: Path,
+    verify: bool = typer.Option(False, "--verify", help="regenerate and byte-diff"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Emit the build package from a gated design (refuses on any FAIL)."""
+    from droneforge.artifacts import build_package, verify_package
+    from droneforge.verify import GateReport
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+    lock = _load_lock(project)
+    gpath = project / "gates.json"
+    if not gpath.exists():
+        console.print("[red]no gates.json — run `df gate` first[/red]")
+        raise typer.Exit(2)
+    gates = GateReport.model_validate_json(gpath.read_text())
+    if gates.design_hash != design.design_hash():
+        console.print("[red]gates.json is stale (design hash mismatch) — re-run `df gate`[/red]")
+        raise typer.Exit(2)
+
+    out = project / "out"
+    if verify:
+        mismatches = verify_package(design, cdb, gates, out, lock.created_utc)
+        if mismatches:
+            console.print("[red]regeneration diff:[/red]")
+            for m in mismatches:
+                console.print(f"  {m}")
+            raise typer.Exit(5)
+        console.print("[green]byte-identical regeneration verified[/green]")
+        return
+    files = build_package(design, cdb, gates, out, lock.created_utc)
+    console.print(f"[green]{len(files)} artifacts[/green] -> {out}/")
+    for f in files:
+        console.print(f"  {f.relative_to(project)}")
+
+
+@ingest_app.command("thrust")
+def ingest_thrust(
+    csv_file: Path,
+    component: str = typer.Option(..., "--component", help="motor id in the DB"),
+    prop: str = typer.Option(..., "--prop", help="prop designation, e.g. G26x8.5"),
+    project: Path = typer.Option(None, help="bind to this project's design/cards"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Thrust-stand CSV -> correlation vs test card -> P2 provenance upgrade."""
+    from droneforge.ingest import ingest_thrust_csv
+
+    cdb = _open_db(db)
+    design_hash, cards = None, None
+    if project is not None:
+        design_hash = _load_lock(project).design_hash
+        cpath = project / "out" / "test_cards" / "cards.json"
+        if cpath.exists():
+            cards = json.loads(cpath.read_text())
+    result = ingest_thrust_csv(cdb, component, csv_file, prop, design_hash, cards)
+    console.print(
+        f"[green]ingested[/green] {result.n_rows} rows; max thrust "
+        f"{result.max_thrust_gf:.0f} gf"
+    )
+    for u in result.upgraded:
+        console.print(f"  upgraded: {u}")
+    for r in result.correlation:
+        mark = "[green]OK[/green]" if r.ok else "[red]OUT OF BAND[/red]"
+        console.print(
+            f"  {r.name}: predicted {r.predicted:.1f}, measured {r.measured:.1f} "
+            f"({r.delta_pct:+.1f}% vs ±{r.band_pct:.0f}%) {mark}"
+        )
+    if result.correlation and not result.all_within_band:
+        console.print(
+            "[yellow]outside tolerance band -> fix loop: re-check the build, "
+            "then re-run `df compile` (the DB now carries the P2 numbers)[/yellow]"
+        )
+
+
+@db_app.command("init")
+def db_init(db: str = typer.Option(None, "--db")):
+    """Create and seed the component DB."""
+    cdb = _open_db(db)
+    console.print(f"DB at {cdb.path}: {cdb.count()} components, snapshot {cdb.snapshot_hash()[:23]}…")
+
+
+@db_app.command("list")
+def db_list(kind: str = typer.Argument(None), db: str = typer.Option(None, "--db")):
+    cdb = _open_db(db)
+    t = Table(title=f"components ({cdb.snapshot_hash()[:23]}…)")
+    for col in ("id", "kind", "mpn", "status", "mass", "cost"):
+        t.add_column(col)
+    for c in cdb.all(kind):
+        t.add_row(c.id, c.kind, c.mpn, c.status, str(c.mass),
+                  f"${c.cost_usd:,.0f}" if c.cost_usd else "-")
+    console.print(t)
+
+
+@db_app.command("show")
+def db_show(component_id: str, db: str = typer.Option(None, "--db")):
+    cdb = _open_db(db)
+    comp = cdb.get(component_id)
+    console.print_json(comp.model_dump_json())
+    meas = cdb.measurements(component_id)
+    if meas:
+        console.print(f"[bold]{len(meas)} measurement(s):[/bold]")
+        for m in meas:
+            console.print(f"  {m['created_utc']} {m['rig']}: {m['summary']}")
+
+
+@db_app.command("review")
+def db_review(db: str = typer.Option(None, "--db")):
+    """List LLM-extracted candidates awaiting human approval."""
+    from droneforge.ai import review_queue
+
+    cdb = _open_db(db)
+    entries = review_queue(cdb)
+    if not entries:
+        console.print("review queue is empty")
+        return
+    for e in entries:
+        c = e["candidate"]
+        console.print(f"  {c['id']} ({c['kind']}, {c['mpn']}) queued {e['queued_utc']}")
+
+
+@db_app.command("approve")
+def db_approve(
+    component_id: str,
+    approver: str = typer.Option(..., "--by", help="who signs this off"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Human sign-off: insert a queued candidate into the DB at P0."""
+    from droneforge.ai import approve_candidate
+
+    cdb = _open_db(db)
+    approve_candidate(cdb, component_id, approver)
+    console.print(f"[green]approved[/green] {component_id} (P0, by {approver})")
+
+
+@app.command()
+def doctor():
+    """Check optional tooling: SITL, WireViz, CAD extra."""
+    from droneforge.verify.sitl import sitl_available
+
+    console.print(f"droneforge {__version__}")
+    ok, why = sitl_available()
+    console.print(f"  SITL (gate G8): {'[green]ok[/green]' if ok else f'[yellow]skip[/yellow] — {why}'}")
+    wv = shutil.which("wireviz")
+    console.print(
+        f"  wireviz CLI: {'[green]ok[/green] — render harness sheets with `wireviz out/harness/wireviz.yaml`' if wv else '[yellow]not found[/yellow] — pipx install wireviz (GPLv3 tool, invoked externally)'}"
+    )
+    try:
+        import build123d  # noqa: F401
+        console.print("  cad extra (M2): [green]ok[/green]")
+    except ImportError:
+        console.print("  cad extra (M2): [yellow]not installed[/yellow] — uv sync --extra cad")
+
+
+def main():
+    app()
+
+
+if __name__ == "__main__":
+    main()

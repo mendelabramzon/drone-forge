@@ -1,0 +1,165 @@
+{
+  "design_hash": "sha256:e80858130b9ab0b2696c7a210ae7b55b24aaa211d5112b007f993aaf45078a98",
+  "generator": "droneforge/0.1.0",
+  "results": [
+    {
+      "id": "G1",
+      "name": "Mass & CG",
+      "status": "PASS",
+      "margins": [
+        "ledger 8.602 kg vs MTOW 8.603 kg (-0.01%, limit +/-2%)",
+        "CG offset 0.20 mm (limit 5 mm); CG z +28.5 mm",
+        "inertia diag [0.614, 0.614, 1.215] kg*m^2"
+      ],
+      "deltas": [],
+      "kernels": [
+        "massprops"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "cg_mm": [
+          0.13,
+          0.16,
+          28.54
+        ],
+        "inertia_diag": [
+          0.6138,
+          0.6138,
+          1.2152
+        ]
+      }
+    },
+    {
+      "id": "G2",
+      "name": "Power & endurance",
+      "status": "PASS",
+      "margins": [
+        "hover throttle (thrust fraction) 20% (limit 55%)",
+        "thrust ratio 5.05 (min 2.0); motor-out 24% (limit 85%)",
+        "endurance 39.4 min (req 30); hover 720.405 W [P0] at design density",
+        "hover efficiency 11.94 gf/W [P0]"
+      ],
+      "deltas": [],
+      "kernels": [
+        "rotor",
+        "powertrain",
+        "battery",
+        "endurance"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "t_max_per_rotor_n": 70.98,
+        "hover_throttle": 0.1981
+      }
+    },
+    {
+      "id": "G3",
+      "name": "Thermal (hot-day steady state)",
+      "status": "PASS",
+      "margins": [
+        "ESC: 51 C steady vs limit 100 C (margin 49 K; 3.6 W loss, R_th 3.0)",
+        "motor winding: 67 C steady vs limit 125 C (margin 58 K; 5.5 W loss (Cu x1.35))",
+        "battery: 46 C steady vs limit 60 C (margin 14 K; 7.7 W I^2R, +5.5 K adiabatic over the mission)"
+      ],
+      "deltas": [],
+      "kernels": [
+        "thermal"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G4",
+      "name": "Frequency placement",
+      "status": "PASS",
+      "margins": [
+        "hover 1P 38.2 Hz; exclusion bands: 1P hover dwell [32.5, 44.0] Hz; 2P blade-pass [65.0, 87.9] Hz",
+        "boom/arm f1 15.7 Hz (tube 3K roll-wrapped 20x18, L 622 mm): clears all bands, margin +52%",
+        "notch plan: track 1P at 38.2 Hz + harmonics mask 3"
+      ],
+      "deltas": [],
+      "kernels": [
+        "frequency",
+        "structure"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "notch": {
+          "INS_HNTCH_ENABLE": 1,
+          "INS_HNTCH_MODE": 3,
+          "INS_HNTCH_REF": 1.0,
+          "INS_HNTCH_FREQ": 38.2,
+          "INS_HNTCH_BW": 19.1,
+          "INS_HNTCH_HMNCS": 3
+        }
+      }
+    },
+    {
+      "id": "G5",
+      "name": "Electrical margins",
+      "status": "PASS",
+      "margins": [
+        "ESC 80 A vs 1.3x motor max-cont 14.2 A",
+        "harness dV at max continuous 0.62 V = 1.4% of bus (limit 2%)",
+        "sag floor margin +3.41 V at 20% SoC, 42 A max-cont",
+        "max-cont C-rate 2.7C vs pack 15C cont",
+        "note: synthesized harness mass 526 g deviates >50% from ledger prior 284 g; update the template prior via L8"
+      ],
+      "deltas": [],
+      "kernels": [
+        "powertrain",
+        "battery",
+        "electrical.rules"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "net_count": 19
+      }
+    },
+    {
+      "id": "G6",
+      "name": "Harness & magnetics",
+      "status": "PASS",
+      "margins": [
+        "loop ledger: 19 nets, wiring residual moment 25.25 mA*m^2",
+        "magnetic_clean not requested: ledger informative only"
+      ],
+      "deltas": [],
+      "kernels": [
+        "magnetics",
+        "electrical.netlist"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G7",
+      "name": "DFM & printability",
+      "status": "PASS",
+      "margins": [
+        "template tube-hexa-heavy v0.1.0 (cnc-joints + carbon tubes + sls/fdm secondary)",
+        "sized: 3K roll-wrapped 20x18: f1 15.7 Hz, SF 1.6, tip defl 22.2 mm"
+      ],
+      "deltas": [],
+      "kernels": [
+        "templates.tube-hexa-heavy"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G8",
+      "name": "SITL virtual flight",
+      "status": "SKIP",
+      "margins": [
+        "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain"
+      ],
+      "deltas": [],
+      "kernels": [
+        "verify.sitl (ArduPilot)"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    }
+  ]
+}

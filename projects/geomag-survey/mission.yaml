@@ -1,0 +1,28 @@
+# GeoMag survey vehicle — high-altitude magnetometry (the GeoMag Drone Design Plan pattern)
+mission: geomag_survey
+payload:
+  mass: 2.0 kg          # towed scalar magnetometer pod, self-powered
+  power: 0 W
+  carriage: towed
+  standoff: 4 m         # drift line; dipole decays 1/r^3
+  keepouts: [tow_line, mag_sensor]
+endurance: 20 min       # >= 20 min survey at design point
+environment:
+  wind: 10 m/s
+  gusts: 14 m/s
+  temp: [-15, 35]       # degC
+  altitude_max: 4500 m  # takeoff to 4500 m AMSL design point
+speeds:
+  survey: 4 m/s         # slow drape flight
+  transit: 10 m/s
+transport: two_cases_23kg
+constraints:
+  magnetic_clean: true
+  mag_budget: 0.5 nT    # R11 pattern: platform noise at sensor
+  max_mtow: 15 kg
+avionics_power: 60 W    # FC + RTK + links + companion computer + logger
+margins:
+  hover_throttle_max: 0.50   # R8 pattern
+  reserve_time: 2 min
+preferences:
+  n_rotors: [6]

@@ -1,0 +1,183 @@
+"""L0 component database: SQLite first (§4.1), pydantic as the one schema.
+
+The LLM-extraction path (ai.extractor) writes *candidates*; only `upsert` —
+called from the review flow or seeding — actually inserts. Bench ingestion
+(L8) upgrades individual parameters to P2 via `upgrade_param`.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from importlib import resources
+from pathlib import Path
+
+from droneforge.core.components import parse_component
+from droneforge.core.hashing import content_hash
+from droneforge.core.pq import ProvQ
+from droneforge.core.provenance import Provenance
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS components (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    mpn TEXT NOT NULL,
+    manufacturer TEXT NOT NULL,
+    status TEXT NOT NULL,
+    body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS measurements (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    component_id TEXT NOT NULL REFERENCES components(id),
+    rig TEXT NOT NULL,
+    design_hash TEXT,
+    data_uri TEXT,
+    created_utc TEXT NOT NULL,
+    summary TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
+SEED_FILES = ("propulsion.json", "avionics.json", "structure.json")
+
+
+class ComponentDB:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.conn = sqlite3.connect(self.path)
+        self.conn.executescript(_SCHEMA)
+
+    # -- lifecycle -----------------------------------------------------------
+
+    @classmethod
+    def open_or_seed(cls, path: str | Path) -> "ComponentDB":
+        db = cls(path)
+        if db.count() == 0:
+            db.seed()
+        return db
+
+    def seed(self) -> int:
+        n = 0
+        for fname in SEED_FILES:
+            raw = (
+                resources.files("droneforge.db").joinpath("seed", fname).read_text()
+            )
+            for item in json.loads(raw):
+                self.upsert(parse_component(item))
+                n += 1
+        self.conn.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_utc', ?)",
+            (datetime.now(timezone.utc).isoformat(),),
+        )
+        self.conn.commit()
+        return n
+
+    def close(self) -> None:
+        self.conn.close()
+
+    # -- queries -------------------------------------------------------------
+
+    def count(self) -> int:
+        return self.conn.execute("SELECT COUNT(*) FROM components").fetchone()[0]
+
+    def all(self, kind: str | None = None, include_obsolete: bool = False) -> list:
+        q = "SELECT body FROM components"
+        clauses, args = [], []
+        if kind is not None:
+            clauses.append("kind = ?")
+            args.append(kind)
+        if not include_obsolete:
+            clauses.append("status != 'obsolete'")
+        if clauses:
+            q += " WHERE " + " AND ".join(clauses)
+        q += " ORDER BY id"
+        return [
+            parse_component(json.loads(row[0]))
+            for row in self.conn.execute(q, args).fetchall()
+        ]
+
+    def get(self, component_id: str):
+        row = self.conn.execute(
+            "SELECT body FROM components WHERE id = ?", (component_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"component '{component_id}' not in DB")
+        return parse_component(json.loads(row[0]))
+
+    def snapshot_hash(self) -> str:
+        rows = self.conn.execute(
+            "SELECT body FROM components ORDER BY id"
+        ).fetchall()
+        return content_hash([json.loads(r[0]) for r in rows])
+
+    # -- writes --------------------------------------------------------------
+
+    def upsert(self, component) -> None:
+        body = component.model_dump_json()
+        self.conn.execute(
+            "INSERT OR REPLACE INTO components(id, kind, mpn, manufacturer, status, body)"
+            " VALUES (?,?,?,?,?,?)",
+            (
+                component.id, component.kind, component.mpn,
+                component.manufacturer, component.status, body,
+            ),
+        )
+        self.conn.commit()
+
+    def upgrade_param(
+        self,
+        component_id: str,
+        param: str,
+        magnitude: float,
+        unit: str,
+        provenance: Provenance,
+        source: str,
+    ):
+        """Replace one ProvQ parameter with a measured value (the L8 upgrade path)."""
+        comp = self.get(component_id)
+        current = getattr(comp, param, None)
+        if not isinstance(current, ProvQ):
+            raise TypeError(
+                f"{component_id}.{param} is not an upgradeable quantity parameter"
+            )
+        new = ProvQ(
+            magnitude=magnitude, unit=unit, provenance=provenance, source=source
+        ).to(current.unit)
+        updated = comp.model_copy(update={param: new})
+        self.upsert(updated)
+        return updated
+
+    def add_measurement(
+        self,
+        component_id: str,
+        rig: str,
+        summary: dict,
+        design_hash: str | None = None,
+        data_uri: str | None = None,
+    ) -> None:
+        self.get(component_id)  # existence check
+        self.conn.execute(
+            "INSERT INTO measurements(component_id, rig, design_hash, data_uri,"
+            " created_utc, summary) VALUES (?,?,?,?,?,?)",
+            (
+                component_id, rig, design_hash, data_uri,
+                datetime.now(timezone.utc).isoformat(),
+                json.dumps(summary, sort_keys=True),
+            ),
+        )
+        self.conn.commit()
+
+    def measurements(self, component_id: str) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT rig, design_hash, data_uri, created_utc, summary FROM measurements"
+            " WHERE component_id = ? ORDER BY seq",
+            (component_id,),
+        ).fetchall()
+        return [
+            {
+                "rig": r[0], "design_hash": r[1], "data_uri": r[2],
+                "created_utc": r[3], "summary": json.loads(r[4]),
+            }
+            for r in rows
+        ]

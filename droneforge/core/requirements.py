@@ -1,0 +1,48 @@
+"""Typed requirement set — output of the L2 compiler, input to search and gates."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from droneforge.core.pq import ProvQ
+
+
+class Requirement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str  # "REQ-PWR-003"
+    name: str
+    op: Literal["<=", ">=", "==", "range", "info"]
+    value: ProvQ | float | int | bool | str
+    value_hi: ProvQ | None = None  # for op == "range"
+    rationale: str = ""
+    derived_from: list[str] = Field(default_factory=list)  # mission keys / REQ ids
+    derivation: str = ""  # human-readable rule, printed in the report
+
+    def describe(self) -> str:
+        v = str(self.value)
+        if self.op == "range" and self.value_hi is not None:
+            return f"{v} .. {self.value_hi}"
+        return f"{self.op} {v}"
+
+
+class RequirementSet(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mission_name: str
+    requirements: list[Requirement]
+
+    def get(self, req_id: str) -> Requirement:
+        for r in self.requirements:
+            if r.id == req_id:
+                return r
+        raise KeyError(f"no requirement {req_id}")
+
+    def value(self, req_id: str):
+        r = self.get(req_id)
+        return r.value.q if isinstance(r.value, ProvQ) else r.value
+
+    def has(self, req_id: str) -> bool:
+        return any(r.id == req_id for r in self.requirements)

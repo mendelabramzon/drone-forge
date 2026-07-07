@@ -1,0 +1,52 @@
+[
+  {
+    "kind": "tube", "id": "tube.cf.30x27", "mpn": "3K roll-wrapped 30x27", "manufacturer": "generic-certified",
+    "cost_usd": 40.0, "mass": "195 g",
+    "outer_diameter": "30 mm", "inner_diameter": "27 mm",
+    "e_axial": {"magnitude": 100, "unit": "GPa", "provenance": "P0", "source": "H6 Airframe §tubes: roll-wrapped 90-110 GPa, EI(30x27) ~1.4 kN*m^2; per-lot 3-pt bend +/-7%"},
+    "linear_mass": {"magnitude": 195, "unit": "g/m", "provenance": "P0", "source": "H6 Airframe: 0.11 kg per 0.57 m boom"},
+    "sigma_allow": {"magnitude": 350, "unit": "MPa", "provenance": "P0", "source": "H6 Airframe: capability ~600 MPa; allowable with knockdowns"},
+    "stock_length": "1000 mm",
+    "notes": "H6 baseline boom tube. Vendor must publish layup and modulus."
+  },
+  {
+    "kind": "tube", "id": "tube.cf.34x31", "mpn": "3K roll-wrapped 34x31", "manufacturer": "generic-certified",
+    "cost_usd": 48.0, "mass": "237 g",
+    "outer_diameter": "34 mm", "inner_diameter": "31 mm",
+    "e_axial": {"magnitude": 100, "unit": "GPa", "provenance": "P0", "source": "same family as 30x27"},
+    "linear_mass": {"magnitude": 237, "unit": "g/m", "provenance": "P0", "source": "section area x 1.55 g/cm^3"},
+    "sigma_allow": {"magnitude": 350, "unit": "MPa", "provenance": "P0", "source": "family value"},
+    "stock_length": "1000 mm",
+    "notes": "H6 stiffer boom alternative (above-band frequency placement)."
+  },
+  {
+    "kind": "tube", "id": "tube.cf.25x22", "mpn": "3K roll-wrapped 25x22", "manufacturer": "generic-certified",
+    "cost_usd": 30.0, "mass": "172 g",
+    "outer_diameter": "25 mm", "inner_diameter": "22 mm",
+    "e_axial": {"magnitude": 100, "unit": "GPa", "provenance": "P0", "source": "family value"},
+    "linear_mass": {"magnitude": 172, "unit": "g/m", "provenance": "P0", "source": "section area x 1.55 g/cm^3"},
+    "sigma_allow": {"magnitude": 350, "unit": "MPa", "provenance": "P0", "source": "family value"},
+    "stock_length": "1000 mm",
+    "notes": "Mid-class boom tube."
+  },
+  {
+    "kind": "tube", "id": "tube.cf.20x18", "mpn": "3K roll-wrapped 20x18", "manufacturer": "generic-certified",
+    "cost_usd": 22.0, "mass": "93 g",
+    "outer_diameter": "20 mm", "inner_diameter": "18 mm",
+    "e_axial": {"magnitude": 95, "unit": "GPa", "provenance": "P0", "source": "family value (thin wall)"},
+    "linear_mass": {"magnitude": 93, "unit": "g/m", "provenance": "P0", "source": "section area x 1.55 g/cm^3"},
+    "sigma_allow": {"magnitude": 320, "unit": "MPa", "provenance": "P0", "source": "family value"},
+    "stock_length": "1000 mm",
+    "notes": "Mid-class boom / heavy-class landing gear tube."
+  },
+  {
+    "kind": "tube", "id": "tube.cf.16x14", "mpn": "3K roll-wrapped 16x14", "manufacturer": "generic-certified",
+    "cost_usd": 16.0, "mass": "73 g",
+    "outer_diameter": "16 mm", "inner_diameter": "14 mm",
+    "e_axial": {"magnitude": 95, "unit": "GPa", "provenance": "P0", "source": "family value (thin wall)"},
+    "linear_mass": {"magnitude": 73, "unit": "g/m", "provenance": "P0", "source": "section area x 1.55 g/cm^3"},
+    "sigma_allow": {"magnitude": 320, "unit": "MPa", "provenance": "P0", "source": "family value"},
+    "stock_length": "1000 mm",
+    "notes": "Light gear / mast tube. Min wall rule: never under 1.2 mm for handling (H6 Airframe)."
+  }
+]

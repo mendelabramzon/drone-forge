@@ -1,0 +1,414 @@
+{
+  "mission_name": "powerline_inspection",
+  "requirements": [
+    {
+      "id": "REQ-PAY-001",
+      "name": "Payload mass",
+      "op": "==",
+      "value": {
+        "magnitude": 800.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": null,
+      "rationale": "Mission input",
+      "derived_from": [
+        "payload.mass"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PAY-002",
+      "name": "Payload power",
+      "op": "==",
+      "value": {
+        "magnitude": 15.0,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": null,
+      "rationale": "Mission input",
+      "derived_from": [
+        "payload.power"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PRF-001",
+      "name": "Mission endurance",
+      "op": ">=",
+      "value": {
+        "magnitude": 30.0,
+        "unit": "min",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": null,
+      "rationale": "Mission input; evaluated at design-point density, survey power",
+      "derived_from": [
+        "endurance"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PRF-002",
+      "name": "Survey speed",
+      "op": ">=",
+      "value": {
+        "magnitude": 6.0,
+        "unit": "m/s",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": null,
+      "rationale": "Mission input",
+      "derived_from": [
+        "speeds.survey"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PRF-003",
+      "name": "Line-km per flight (informative)",
+      "op": "info",
+      "value": {
+        "magnitude": 10.8,
+        "unit": "kilometer",
+        "provenance": "P0",
+        "source": "derived"
+      },
+      "value_hi": null,
+      "rationale": "Productivity metric (R5 pattern)",
+      "derived_from": [
+        "REQ-PRF-001",
+        "REQ-PRF-002"
+      ],
+      "derivation": "endurance x survey speed"
+    },
+    {
+      "id": "REQ-ENV-001",
+      "name": "Wind, sustained",
+      "op": ">=",
+      "value": {
+        "magnitude": 10.0,
+        "unit": "m/s",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": null,
+      "rationale": "Operate at sustained wind",
+      "derived_from": [
+        "environment.wind"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-ENV-003",
+      "name": "Ambient temperature range",
+      "op": "range",
+      "value": {
+        "magnitude": -10.0,
+        "unit": "degC",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": {
+        "magnitude": 40.0,
+        "unit": "degC",
+        "provenance": "P0",
+        "source": null
+      },
+      "rationale": "Field reality (R14 pattern)",
+      "derived_from": [
+        "environment.temp*"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-ENV-004",
+      "name": "Design air density (hot & high)",
+      "op": "==",
+      "value": {
+        "magnitude": 0.9406621010810207,
+        "unit": "kilogram / meter ** 3",
+        "provenance": "P0",
+        "source": "ISA 1500 m + hot-day offset 34.8 K"
+      },
+      "value_hi": null,
+      "rationale": "All power/thrust sizing at the worst-case density altitude",
+      "derived_from": [
+        "environment.altitude_max",
+        "environment.temp_max"
+      ],
+      "derivation": "rho = p_ISA(alt) / (R (T_ISA(alt) + max(T_max - T_ISA, 0)))"
+    },
+    {
+      "id": "REQ-PWR-001",
+      "name": "Hover throttle (thrust fraction)",
+      "op": "<=",
+      "value": 0.55,
+      "value_hi": null,
+      "rationale": "Hover thrust / max thrust per rotor at sagged bus voltage (project convention; H6 R8 uses 0.50)",
+      "derived_from": [
+        "margins.hover_throttle_max"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-002",
+      "name": "Thrust ratio per rotor",
+      "op": ">=",
+      "value": 2.0,
+      "value_hi": null,
+      "rationale": "T_max/T_hover; H6 derivation: <=50% throttle demands 2:1",
+      "derived_from": [
+        "margins.thrust_ratio_min"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-003",
+      "name": "Energy reserve fraction",
+      "op": ">=",
+      "value": 0.2,
+      "value_hi": null,
+      "rationale": "Mission plan = endurance minus reserve (R4 pattern)",
+      "derived_from": [
+        "margins.reserve_energy_frac"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-004",
+      "name": "Fixed time reserve",
+      "op": ">=",
+      "value": {
+        "magnitude": 2.0,
+        "unit": "minute",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": null,
+      "rationale": "Climb / RTL / landing allowance (sizing-calculator pattern)",
+      "derived_from": [
+        "margins.reserve_time"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-005",
+      "name": "Usable depth of discharge",
+      "op": "<=",
+      "value": 0.8,
+      "value_hi": null,
+      "rationale": "Pack life vs endurance trade (80% DoD standard)",
+      "derived_from": [
+        "margins.dod_usable"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-006",
+      "name": "Survey power factor",
+      "op": "==",
+      "value": 1.15,
+      "value_hi": null,
+      "rationale": "Wind + motion over calm hover",
+      "derived_from": [
+        "margins.survey_power_factor"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-007",
+      "name": "Motor-out thrust fraction (n>=6)",
+      "op": "<=",
+      "value": 0.85,
+      "value_hi": null,
+      "rationale": "Controllable hover with one motor out (R8 pattern); quads exempt (no yaw authority after a failure regardless)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-008",
+      "name": "Pack C-rate margin",
+      "op": ">=",
+      "value": 3.0,
+      "value_hi": null,
+      "rationale": "Pack C-rating >= 3x mean mission C-rate (Powertrain §4)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-PWR-009",
+      "name": "Rotor tip speed",
+      "op": "<=",
+      "value": {
+        "magnitude": 150.0,
+        "unit": "meter / second",
+        "provenance": "P0",
+        "source": "Powertrain §5 rule"
+      },
+      "value_hi": null,
+      "rationale": "Hover tip speed < ~150 m/s (noise, compressibility)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-MAS-001",
+      "name": "MTOW cap",
+      "op": "<=",
+      "value": {
+        "magnitude": 25.0,
+        "unit": "kilogram",
+        "provenance": "P0",
+        "source": "regulatory class"
+      },
+      "value_hi": null,
+      "rationale": "Sub-25 kg class keeps regulatory burden low (R3 pattern)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-MAS-002",
+      "name": "Mass ledger closure",
+      "op": "<=",
+      "value": 0.02,
+      "value_hi": null,
+      "rationale": "Sum of ledger vs MTOW within +/-2% (gate G1)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-MAS-003",
+      "name": "CG offset from hub center",
+      "op": "<=",
+      "value": {
+        "magnitude": 5.0,
+        "unit": "millimeter",
+        "provenance": "P0",
+        "source": "H6 ATP: CG within +/-5 mm"
+      },
+      "value_hi": null,
+      "rationale": "Weigh-and-balance envelope (gate G1)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-STR-001",
+      "name": "Mode exclusion band",
+      "op": "==",
+      "value": 0.15,
+      "value_hi": null,
+      "rationale": "No structural mode within +/-15% of 1P dwell or blade-pass (Airframe doc; gate G4)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-STR-002",
+      "name": "Structural safety factors",
+      "op": "info",
+      "value": "limit x1.5 = ultimate; no yield at limit",
+      "value_hi": null,
+      "rationale": "Airframe load cases LC1-LC7; deep checks via CalculiX out of the fast loop",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-ELC-001",
+      "name": "ESC current rating factor",
+      "op": ">=",
+      "value": 1.3,
+      "value_hi": null,
+      "rationale": "ESC continuous rating >= 1.3x motor max-continuous current (Powertrain §3 sizing rule)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-ELC-002",
+      "name": "Harness voltage drop",
+      "op": "<=",
+      "value": 0.02,
+      "value_hi": null,
+      "rationale": "Total harness dV < 2% of bus at max continuous (Powertrain §8)",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-ELC-003",
+      "name": "Wire temperature rise",
+      "op": "<=",
+      "value": {
+        "magnitude": 30.0,
+        "unit": "delta_degree_Celsius",
+        "provenance": "P0",
+        "source": "Powertrain §8"
+      },
+      "value_hi": null,
+      "rationale": "Conductor temp rise < ~30 C in still air",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-ELC-004",
+      "name": "Battery sag floor",
+      "op": ">=",
+      "value": {
+        "magnitude": 0.0,
+        "unit": "volt",
+        "provenance": "P0",
+        "source": "gate G5"
+      },
+      "value_hi": null,
+      "rationale": "Loaded voltage above per-cell floor at end of usable charge, max-continuous current",
+      "derived_from": [],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-THM-001",
+      "name": "Hot-day steady temps",
+      "op": "<=",
+      "value": {
+        "magnitude": 40.0,
+        "unit": "degC",
+        "provenance": "P0",
+        "source": null
+      },
+      "value_hi": null,
+      "rationale": "ESC/motor/battery steady-state below derated limits at ambient temp_max (gate G3 uses component limits)",
+      "derived_from": [
+        "environment.temp_max"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-TRN-001",
+      "name": "Transport",
+      "op": "<=",
+      "value": {
+        "magnitude": 23.0,
+        "unit": "kilogram",
+        "provenance": "P0",
+        "source": "airline / pickup logistics"
+      },
+      "value_hi": null,
+      "rationale": "Folds into 1 case(s), each under 23 kg (R16 pattern)",
+      "derived_from": [
+        "transport"
+      ],
+      "derivation": ""
+    },
+    {
+      "id": "REQ-SIM-001",
+      "name": "SITL virtual flight",
+      "op": "==",
+      "value": true,
+      "value_hi": null,
+      "rationale": "Scripted mission completes; failsafes reach safe state (gate G8)",
+      "derived_from": [],
+      "derivation": ""
+    }
+  ]
+}

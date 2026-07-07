@@ -1,0 +1,533 @@
+"""L6 verification gates G1-G8 (§4.7, Appendix A).
+
+Every gate is deterministic, cites the kernels and the weakest provenance it
+consumed, and either passes with margins or fails with actionable deltas.
+A design with any FAIL cannot emit artifacts; SKIP (e.g. no SITL installed)
+is surfaced loudly but does not block by itself.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field
+
+from droneforge.core.design import Design
+from droneforge.core.provenance import Provenance, weakest
+from droneforge.core.units import Quantity, qty
+from droneforge.electrical import synthesize_harness
+from droneforge.kernels import battery as kbatt
+from droneforge.kernels import frequency, massprops, powertrain, structure, thermal
+
+G0 = 9.80665
+
+
+class GateResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    status: Literal["PASS", "FAIL", "SKIP"]
+    margins: list[str] = Field(default_factory=list)
+    deltas: list[str] = Field(default_factory=list)  # actionable, on FAIL
+    kernels: list[str] = Field(default_factory=list)
+    provenance_floor: str = "P0"
+    details: dict = Field(default_factory=dict)
+
+
+class GateReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    design_hash: str
+    generator: str
+    results: list[GateResult]
+
+    @property
+    def failed(self) -> list[GateResult]:
+        return [r for r in self.results if r.status == "FAIL"]
+
+    @property
+    def skipped(self) -> list[GateResult]:
+        return [r for r in self.results if r.status == "SKIP"]
+
+    @property
+    def ok(self) -> bool:
+        return not self.failed
+
+
+def _result(id_, name, ok, margins, deltas, kernels, prov="P0", details=None):
+    return GateResult(
+        id=id_, name=name, status="PASS" if ok else "FAIL",
+        margins=margins, deltas=deltas if not ok else [], kernels=kernels,
+        provenance_floor=prov, details=details or {},
+    )
+
+
+# --- G1 ------------------------------------------------------------------
+
+
+def g1_mass_cg(design: Design) -> GateResult:
+    reqs = design.requirements
+    tol = float(reqs.value("REQ-MAS-002"))
+    cg_max_mm = reqs.value("REQ-MAS-003").to("mm").magnitude
+
+    masses = np.array([i.mass.q.to("kg").magnitude for i in design.mass_ledger])
+    pos = np.array(
+        [[i.x.q.to("m").magnitude, i.y.q.to("m").magnitude, i.z.q.to("m").magnitude]
+         for i in design.mass_ledger]
+    )
+    props = massprops.mass_properties(Quantity(masses, "kg"), Quantity(pos, "m"))
+    props = massprops.MassProps(*props)
+    total = props.total.magnitude
+    mtow = design.sizing.mtow.q.to("kg").magnitude
+    closure = (total - mtow) / mtow
+    cg_mm = props.cg.to("mm").magnitude
+    cg_xy = float(np.hypot(cg_mm[0], cg_mm[1]))
+    inertia = props.inertia.to("kg*m^2").magnitude
+    izz_ok = inertia[2, 2] >= max(inertia[0, 0], inertia[1, 1]) * 0.95
+
+    ok = abs(closure) <= tol and cg_xy <= cg_max_mm and izz_ok
+    prov = weakest(
+        *[Provenance(i.provenance) for i in design.mass_ledger]
+    ).value
+    deltas = []
+    if abs(closure) > tol:
+        deltas.append(
+            f"ledger closes at {closure:+.1%} vs +/-{tol:.0%}: reconcile template "
+            f"mass prior with itemized masses (delta {total - mtow:+.3f} kg)"
+        )
+    if cg_xy > cg_max_mm:
+        deltas.append(f"CG offset {cg_xy:.1f} mm > {cg_max_mm:.0f} mm: rebalance battery bay")
+    if not izz_ok:
+        deltas.append("inertia sanity: Izz should dominate for a flat multirotor")
+    return _result(
+        "G1", "Mass & CG", ok,
+        [
+            f"ledger {total:.3f} kg vs MTOW {mtow:.3f} kg ({closure:+.2%}, limit +/-{tol:.0%})",
+            f"CG offset {cg_xy:.2f} mm (limit {cg_max_mm:.0f} mm); CG z {cg_mm[2]:+.1f} mm",
+            f"inertia diag [{inertia[0,0]:.3f}, {inertia[1,1]:.3f}, {inertia[2,2]:.3f}] kg*m^2",
+        ],
+        deltas, ["massprops"], prov,
+        details={"cg_mm": [round(float(v), 2) for v in cg_mm],
+                 "inertia_diag": [round(float(inertia[i, i]), 4) for i in range(3)]},
+    )
+
+
+# --- G2 ------------------------------------------------------------------
+
+
+def _t_max_n(design: Design, db) -> float:
+    motor = db.get(design.selection("motor").component_id)
+    prop = db.get(design.selection("prop").component_id)
+    battery = db.get(design.selection("battery").component_id)
+    series = design.selection("battery").qty
+    return powertrain.max_thrust_at_voltage(
+        rho=design.sizing.rho_design.q, prop_diameter=prop.diameter.q,
+        c_t=prop.c_t, c_p=prop.c_p, kv=motor.kv.q, r_phase=motor.r_phase.q,
+        i0=motor.i0.q, bus_voltage=qty(battery.v_nominal * series, "V"),
+        max_current=motor.max_current.q, max_power=motor.max_power.q,
+    ).magnitude
+
+
+def g2_power_endurance(design: Design, db) -> GateResult:
+    reqs = design.requirements
+    s = design.sizing
+    thr_max = float(reqs.value("REQ-PWR-001"))
+    ratio_min = float(reqs.value("REQ-PWR-002"))
+    mo_max = float(reqs.value("REQ-PWR-007"))
+    end_req = reqs.value("REQ-PRF-001").to("min").magnitude
+
+    tmax = _t_max_n(design, db)
+    t_hover = s.hover_hot_high.thrust_per_rotor.q.to("N").magnitude
+    throttle = t_hover / tmax
+    ratio = tmax / t_hover
+    endurance = s.endurance.q.to("min").magnitude
+    mo = (
+        s.mtow.q.to("kg").magnitude * G0 / (s.n_rotors - 1) / tmax
+        if s.n_rotors >= 6 else 0.0
+    )
+    motor = db.get(design.selection("motor").component_id)
+    prov = weakest(
+        motor.kv.provenance, motor.r_phase.provenance, motor.i0.provenance
+    ).value
+
+    deltas = []
+    if throttle > thr_max:
+        deltas.append(
+            f"hover throttle {throttle:.0%} > {thr_max:.0%}: larger props/more "
+            f"rotors, or -{(throttle/thr_max - 1) * s.mtow.q.to('kg').magnitude:.1f} kg MTOW"
+        )
+    if ratio < ratio_min:
+        deltas.append(f"thrust ratio {ratio:.2f} < {ratio_min:.1f}")
+    if s.n_rotors >= 6 and mo > mo_max:
+        deltas.append(f"motor-out demand {mo:.0%} of max thrust > {mo_max:.0%}")
+    if endurance < end_req:
+        deltas.append(
+            f"endurance {endurance:.1f} < {end_req:.0f} min: +{(end_req - endurance) / 60.0 * s.hover_hot_high.electrical_power.q.to('W').magnitude:.0f} Wh usable "
+            "energy, or larger discs (lower disc loading)"
+        )
+    ok = not deltas
+    return _result(
+        "G2", "Power & endurance", ok,
+        [
+            f"hover throttle (thrust fraction) {throttle:.0%} (limit {thr_max:.0%})",
+            f"thrust ratio {ratio:.2f} (min {ratio_min:.1f}); motor-out {mo:.0%} (limit {mo_max:.0%})" if s.n_rotors >= 6 else f"thrust ratio {ratio:.2f} (min {ratio_min:.1f})",
+            f"endurance {endurance:.1f} min (req {end_req:.0f}); hover {s.hover_hot_high.electrical_power} at design density",
+            f"hover efficiency {s.hover_efficiency}",
+        ],
+        deltas, ["rotor", "powertrain", "battery", "endurance"], prov,
+        details={"t_max_per_rotor_n": round(tmax, 2), "hover_throttle": round(throttle, 4)},
+    )
+
+
+# --- G3 ------------------------------------------------------------------
+
+MOTOR_R_TH_PRIOR = 5.0  # delta_degC/W in prop wash, P0 class prior
+IRON_LOSS_FACTOR = 1.35  # copper -> copper+iron at the hover point, P0 prior
+
+
+def g3_thermal(design: Design, db) -> GateResult:
+    reqs = design.requirements
+    t_amb_k = reqs.value("REQ-THM-001").to("K").magnitude
+    op = design.sizing.hover_hot_high  # endurance-defining soak point
+
+    esc = db.get(design.selection("esc").component_id)
+    motor = db.get(design.selection("motor").component_id)
+    battery = db.get(design.selection("battery").component_id)
+    series = design.selection("battery").qty
+
+    margins, deltas, checks = [], [], []
+
+    p_esc = op.electrical_power.q.to("W").magnitude / design.sizing.n_rotors * (
+        1.0 - esc.efficiency
+    )
+    r_th_esc = (
+        esc.r_th_case_air.q.to("delta_degC/W").magnitude
+        if esc.r_th_case_air is not None else 4.0
+    )
+    t_esc = thermal.steady_state_temp(
+        qty(t_amb_k, "K"), qty(p_esc, "W"), qty(r_th_esc, "delta_degC/W")
+    ).magnitude
+    lim_esc = esc.max_case_temp.q.to("K").magnitude - 10.0
+    checks.append(("ESC", t_esc, lim_esc, f"{p_esc:.1f} W loss, R_th {r_th_esc}"))
+
+    i_m = op.motor_current.q.to("A").magnitude
+    p_motor = thermal.copper_loss(qty(i_m, "A"), motor.r_phase.q).magnitude * IRON_LOSS_FACTOR
+    t_motor = thermal.steady_state_temp(
+        qty(t_amb_k, "K"), qty(p_motor, "W"), qty(MOTOR_R_TH_PRIOR, "delta_degC/W")
+    ).magnitude
+    lim_motor = motor.max_winding_temp.q.to("K").magnitude - 30.0  # class margin
+    checks.append(("motor winding", t_motor, lim_motor, f"{p_motor:.1f} W loss (Cu x{IRON_LOSS_FACTOR})"))
+
+    # Battery: packs are thermal-mass dominated — a mission never reaches the
+    # infinite soak. Adiabatic I^2R rise over the endurance x1.3 (insulated
+    # bay allowance) bounds the H6-style thermal-soak test.
+    i_bus = op.bus_current.q.to("A").magnitude
+    p_batt = thermal.copper_loss(
+        qty(i_bus, "A"), qty(battery.r_int.q.to("ohm").magnitude * series, "ohm")
+    ).magnitude
+    t_mission_s = design.sizing.endurance.q.to("s").magnitude
+    m_pack = battery.mass.q.to("kg").magnitude * series
+    CP_CELL = 1100.0  # J/(kg K), LiPo prior
+    dt_batt = p_batt * t_mission_s / (m_pack * CP_CELL) * 1.3
+    t_batt = t_amb_k + dt_batt
+    lim_batt = battery.max_cell_temp.q.to("K").magnitude
+    checks.append((
+        "battery", t_batt, lim_batt,
+        f"{p_batt:.1f} W I^2R, +{dt_batt:.1f} K adiabatic over the mission",
+    ))
+
+    for name, t, lim, note in checks:
+        margin = lim - t
+        margins.append(
+            f"{name}: {t - 273.15:.0f} C steady vs limit {lim - 273.15:.0f} C "
+            f"(margin {margin:.0f} K; {note})"
+        )
+        if margin < 0:
+            deltas.append(
+                f"{name} exceeds hot-day limit by {-margin:.0f} K: more airflow, "
+                "lower hover current, or derate"
+            )
+    prov = weakest(motor.r_phase.provenance, battery.r_int.provenance).value
+    return _result(
+        "G3", "Thermal (hot-day steady state)", not deltas, margins, deltas,
+        ["thermal"], prov,
+    )
+
+
+# --- G4 ------------------------------------------------------------------
+
+
+def g4_frequency(design: Design, db) -> GateResult:
+    reqs = design.requirements
+    excl = float(reqs.value("REQ-STR-001"))
+    prop = db.get(design.selection("prop").component_id)
+    hover_1p = design.sizing.hover_hot_high.rotor_speed.q.to("rpm").magnitude / 60.0
+    bands = frequency.exclusion_bands(hover_1p, prop.blades, excl)
+
+    # boom first mode from the as-designed structure
+    motor = db.get(design.selection("motor").component_id)
+    esc = db.get(design.selection("esc").component_id)
+    tip = (
+        motor.mass.q.to("kg").magnitude + prop.mass.q.to("kg").magnitude
+        + esc.mass.q.to("kg").magnitude
+    )
+    if any(s.role == "tube_boom" for s in design.selections):
+        tube = db.get(design.selection("tube_boom").component_id)
+        L = float(design.template_params["boom_length_mm"]) / 1000.0
+        i_sec = structure.tube_area_moment(
+            tube.outer_diameter.q, tube.inner_diameter.q
+        )
+        m_boom = tube.linear_mass.q.to("kg/m").magnitude * L
+        f1 = structure.cantilever_first_mode(
+            tube.e_axial.q, i_sec, qty(L, "m"), qty(tip, "kg"), qty(m_boom, "kg")
+        ).magnitude
+        prov = tube.e_axial.provenance.value
+        source = f"tube {tube.mpn}, L {L*1000:.0f} mm"
+    else:
+        # printed arm: the template stores its sized f1 in the params
+        f1 = float(design.template_params["arm_f1_hz"])
+        prov = "P0"
+        source = f"printed arm {design.template_params.get('arm_section_mm', '?')} mm"
+
+    placement = frequency.check_mode(f1, bands)
+    notch = frequency.notch_plan(hover_1p, prop.blades)
+    margins = [
+        f"hover 1P {hover_1p:.1f} Hz; exclusion bands: "
+        + "; ".join(f"{b.name} [{b.lo_hz:.1f}, {b.hi_hz:.1f}] Hz" for b in bands),
+        f"boom/arm f1 {f1:.1f} Hz ({source}): "
+        + ("clears all bands" if placement.ok else f"inside '{placement.worst_band}'")
+        + f", margin {placement.worst_margin:+.0%}",
+        f"notch plan: track 1P at {notch['INS_HNTCH_FREQ']} Hz + harmonics mask {notch['INS_HNTCH_HMNCS']}",
+    ]
+    deltas = []
+    if not placement.ok:
+        deltas.append(
+            f"mode {f1:.1f} Hz inside '{placement.worst_band}': stiffer tube/section, "
+            "shorter boom, or different prop diameter (moves 1P)"
+        )
+    if f1 < 12.0:
+        deltas.append(f"boom mode {f1:.1f} Hz below 12 Hz control floor: stiffen")
+    return _result(
+        "G4", "Frequency placement", not deltas, margins, deltas,
+        ["frequency", "structure"], prov, details={"notch": notch},
+    )
+
+
+# --- G5 ------------------------------------------------------------------
+
+
+def g5_electrical(design: Design, db) -> GateResult:
+    reqs = design.requirements
+    esc_factor = float(reqs.value("REQ-ELC-001"))
+    dv_frac_max = float(reqs.value("REQ-ELC-002"))
+    dod = float(reqs.value("REQ-PWR-005"))
+
+    harness, _summary = synthesize_harness(design, db)
+    esc = db.get(design.selection("esc").component_id)
+    battery = db.get(design.selection("battery").component_id)
+    series = design.selection("battery").qty
+    op_max = design.sizing.max_continuous
+
+    margins, deltas = [], []
+
+    i_motor_max = op_max.motor_current.q.to("A").magnitude
+    esc_a = esc.cont_current.q.to("A").magnitude
+    if esc_a < esc_factor * i_motor_max:
+        deltas.append(
+            f"ESC {esc_a:.0f} A < {esc_factor}x motor max-cont {i_motor_max:.1f} A"
+        )
+    margins.append(
+        f"ESC {esc_a:.0f} A vs {esc_factor}x motor max-cont "
+        f"{esc_factor * i_motor_max:.1f} A"
+    )
+
+    series_path = [n for n in harness.nets if n.kind in ("mains",)]
+    feed_worst = max(
+        (n.dv_v for n in harness.nets if n.kind == "feed"), default=0.0
+    )
+    phase_worst = max(
+        (n.dv_v for n in harness.nets if n.kind == "phase"), default=0.0
+    )
+    dv_total = sum(n.dv_v for n in series_path) + feed_worst + phase_worst
+    v_bus = harness.bus_voltage_v
+    margins.append(
+        f"harness dV at max continuous {dv_total:.2f} V = {dv_total / v_bus:.1%} "
+        f"of bus (limit {dv_frac_max:.0%})"
+    )
+    if dv_total / v_bus > dv_frac_max:
+        deltas.append(
+            f"harness drop {dv_total / v_bus:.1%} > {dv_frac_max:.0%}: thicker "
+            "mains/feeds or shorter runs"
+        )
+
+    i_bus_max = op_max.bus_current.q.to("A").magnitude
+    sag_margin = kbatt.sag_floor_margin(
+        1.0 - dod, battery.s * series, qty(i_bus_max, "A"),
+        qty(battery.r_int.q.to("ohm").magnitude * series, "ohm"),
+        battery.v_cell_min_loaded.q,
+        battery.ocv_soc_v_per_cell or None,
+    ).magnitude
+    margins.append(
+        f"sag floor margin {sag_margin:+.2f} V at {1 - dod:.0%} SoC, "
+        f"{i_bus_max:.0f} A max-cont"
+    )
+    if sag_margin < 0:
+        deltas.append(
+            f"pack hits loaded floor {-sag_margin:.2f} V early: lower R0 pack, "
+            "higher C-rating, or reduce usable DoD"
+        )
+
+    c_rate = op_max.c_rate
+    margins.append(
+        f"max-cont C-rate {c_rate:.1f}C vs pack {battery.c_rate_cont:.0f}C cont"
+    )
+    if c_rate > battery.c_rate_cont:
+        deltas.append("max-continuous exceeds pack C-rating")
+
+    for w in harness.warnings:
+        margins.append(f"note: {w}")
+
+    prov = battery.r_int.provenance.value
+    return _result(
+        "G5", "Electrical margins", not deltas, margins, deltas,
+        ["powertrain", "battery", "electrical.rules"], prov,
+        details={"net_count": len(harness.nets)},
+    )
+
+
+# --- G6 ------------------------------------------------------------------
+
+MAG_PRECORRELATION_MARGIN = 1.5  # Appendix A: x1.5 before bench correlation
+
+
+def g6_harness_magnetics(design: Design, db) -> GateResult:
+    """Hard-checks the deterministic part (harness loop ledger x1.5 vs budget,
+    twist policy). Motor permanent-dipole contributions are hard-checked only
+    at P1+ provenance; at P0 they are class priors that the Phase-3 wooden-rig
+    signature test (card F3) exists to measure — the doc's own loop — so they
+    are reported as a mandatory open item instead of an unfalsifiable FAIL."""
+    from droneforge.core.units import qty as _qty
+    from droneforge.kernels import magnetics as kmag
+
+    harness, summary = synthesize_harness(design, db)
+    margins = [
+        f"loop ledger: {len(harness.nets)} nets, wiring residual moment "
+        f"{harness.loop_total_am2 * 1000:.2f} mA*m^2",
+    ]
+    deltas = []
+    untwisted_power = [
+        n.name for n in harness.nets if n.kind in ("mains", "feed", "aux") and not n.twisted
+    ]
+    if untwisted_power:
+        deltas.append(f"untwisted power nets: {', '.join(untwisted_power)}")
+    prov = "P0"
+
+    if design.mission.constraints.magnetic_clean:
+        budget = design.requirements.value("REQ-MAG-001").to("nT").magnitude
+        so = design.mission.payload.standoff
+        standoff = so.q if so is not None else _qty(4, "m")
+
+        b_wiring = kmag.dipole_field_axial(
+            _qty(harness.loop_total_am2, "A*m^2"), standoff
+        ).magnitude
+        b_w_m = b_wiring * MAG_PRECORRELATION_MARGIN
+        margins.append(
+            f"wiring loops at sensor: {b_wiring:.3f} nT; "
+            f"x{MAG_PRECORRELATION_MARGIN} = {b_w_m:.3f} nT vs budget {budget:.2f} nT"
+        )
+        if b_w_m > budget:
+            deltas.append(
+                f"harness loops alone {b_w_m:.3f} nT > {budget:.2f} nT: tighter "
+                "twist pitch, smaller pair separation, or longer drift line"
+            )
+
+        motor = db.get(design.selection("motor").component_id)
+        if motor.ext_field_dipole is not None:
+            m_prov = motor.ext_field_dipole.provenance
+            n = design.sizing.n_rotors
+            b_motors = n * kmag.dipole_field_axial(
+                motor.ext_field_dipole.q, standoff
+            ).magnitude
+            prov = m_prov.value
+            if m_prov.rank >= 1:
+                b_m_m = b_motors * MAG_PRECORRELATION_MARGIN
+                margins.append(
+                    f"motor set ({m_prov.value} data): {b_motors:.3f} nT; "
+                    f"x{MAG_PRECORRELATION_MARGIN} = {b_m_m:.3f} nT vs budget"
+                )
+                if b_m_m + b_w_m > budget:
+                    deltas.append(
+                        f"measured motor set + wiring {b_m_m + b_w_m:.3f} nT > "
+                        f"{budget:.2f} nT: longer drift line or cleaner motors"
+                    )
+            else:
+                margins.append(
+                    f"OPEN ITEM — motor set projected {b_motors:.2f} nT from P0 "
+                    f"class priors (worst-case coherent sum, no cancellation "
+                    f"credited): unmeasurable pre-build; card F3 (wooden-rig "
+                    f"signature) MUST run before survey release; budget "
+                    f"{budget:.2f} nT"
+                )
+    else:
+        margins.append("magnetic_clean not requested: ledger informative only")
+    return _result(
+        "G6", "Harness & magnetics", not deltas, margins, deltas,
+        ["magnetics", "electrical.netlist"], prov,
+    )
+
+
+# --- G7 ------------------------------------------------------------------
+
+
+def g7_dfm(design: Design, db) -> GateResult:
+    from droneforge.templates import get_template
+    from droneforge.verify.recompute import rebuild_context
+
+    template = get_template(design.template)
+    ctx = rebuild_context(design, db)
+    fit = template.size(ctx, design.requirements, db)
+    margins = [f"template {template.name} v{template.version} ({template.process})"]
+    margins += [f"sized: {n}" for n in fit.notes]
+    deltas = [f"{v.rule}: {v.detail}" for v in fit.dfm]
+
+    for sel in design.selections:
+        comp = db.get(sel.component_id)
+        if comp.status == "obsolete":
+            deltas.append(f"{sel.role} {comp.id} is obsolete in the DB")
+        elif comp.status == "risky":
+            margins.append(f"note: {sel.role} {comp.id} has status 'risky'")
+    return _result(
+        "G7", "DFM & printability", not deltas, margins, deltas,
+        ["templates." + design.template], "P0",
+    )
+
+
+# --- G8 ------------------------------------------------------------------
+
+
+def g8_sitl(design: Design, db) -> GateResult:
+    from droneforge.verify import sitl
+
+    status, margins, deltas = sitl.run_virtual_flight(design, db)
+    return GateResult(
+        id="G8", name="SITL virtual flight", status=status,
+        margins=margins, deltas=deltas, kernels=["verify.sitl (ArduPilot)"],
+        provenance_floor="P0",
+    )
+
+
+def run_gates(design: Design, db) -> GateReport:
+    results = [
+        g1_mass_cg(design),
+        g2_power_endurance(design, db),
+        g3_thermal(design, db),
+        g4_frequency(design, db),
+        g5_electrical(design, db),
+        g6_harness_magnetics(design, db),
+        g7_dfm(design, db),
+        g8_sitl(design, db),
+    ]
+    return GateReport(
+        design_hash=design.design_hash(), generator=design.generator,
+        results=results,
+    )

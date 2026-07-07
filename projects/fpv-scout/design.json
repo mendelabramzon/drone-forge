@@ -1,0 +1,1412 @@
+{
+  "schema_version": 1,
+  "generator": "droneforge/0.1.0",
+  "project": "fpv-scout",
+  "mission": {
+    "mission": "fpv_scout",
+    "payload": {
+      "mass": {
+        "magnitude": 50.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "power": {
+        "magnitude": 2.0,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "carriage": "mounted",
+      "standoff": null,
+      "keepouts": []
+    },
+    "endurance": {
+      "magnitude": 6.0,
+      "unit": "min",
+      "provenance": "P0",
+      "source": null
+    },
+    "environment": {
+      "wind": {
+        "magnitude": 8.0,
+        "unit": "m/s",
+        "provenance": "P0",
+        "source": null
+      },
+      "gusts": null,
+      "temp_min": {
+        "magnitude": 0.0,
+        "unit": "degC",
+        "provenance": "P0",
+        "source": null
+      },
+      "temp_max": {
+        "magnitude": 35.0,
+        "unit": "degC",
+        "provenance": "P0",
+        "source": null
+      },
+      "altitude_max": {
+        "magnitude": 500.0,
+        "unit": "m",
+        "provenance": "P0",
+        "source": null
+      }
+    },
+    "speeds": null,
+    "transport": "none",
+    "constraints": {
+      "noise_sensitive": false,
+      "magnetic_clean": false,
+      "mag_budget": null,
+      "max_mtow": null
+    },
+    "avionics_power": null,
+    "margins": {
+      "hover_throttle_max": null,
+      "thrust_ratio_min": null,
+      "reserve_energy_frac": null,
+      "reserve_time": null,
+      "survey_power_factor": null,
+      "dod_usable": null
+    },
+    "preferences": {
+      "n_rotors": [
+        4
+      ],
+      "template": null,
+      "voltage_classes_s": [
+        4,
+        6
+      ],
+      "allow_risky": false
+    }
+  },
+  "requirements": {
+    "mission_name": "fpv_scout",
+    "requirements": [
+      {
+        "id": "REQ-PAY-001",
+        "name": "Payload mass",
+        "op": "==",
+        "value": {
+          "magnitude": 50.0,
+          "unit": "g",
+          "provenance": "P0",
+          "source": null
+        },
+        "value_hi": null,
+        "rationale": "Mission input",
+        "derived_from": [
+          "payload.mass"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PAY-002",
+        "name": "Payload power",
+        "op": "==",
+        "value": {
+          "magnitude": 2.0,
+          "unit": "W",
+          "provenance": "P0",
+          "source": null
+        },
+        "value_hi": null,
+        "rationale": "Mission input",
+        "derived_from": [
+          "payload.power"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PRF-001",
+        "name": "Mission endurance",
+        "op": ">=",
+        "value": {
+          "magnitude": 6.0,
+          "unit": "min",
+          "provenance": "P0",
+          "source": null
+        },
+        "value_hi": null,
+        "rationale": "Mission input; evaluated at design-point density, survey power",
+        "derived_from": [
+          "endurance"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-ENV-001",
+        "name": "Wind, sustained",
+        "op": ">=",
+        "value": {
+          "magnitude": 8.0,
+          "unit": "m/s",
+          "provenance": "P0",
+          "source": null
+        },
+        "value_hi": null,
+        "rationale": "Operate at sustained wind",
+        "derived_from": [
+          "environment.wind"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-ENV-003",
+        "name": "Ambient temperature range",
+        "op": "range",
+        "value": {
+          "magnitude": 0.0,
+          "unit": "degC",
+          "provenance": "P0",
+          "source": null
+        },
+        "value_hi": {
+          "magnitude": 35.0,
+          "unit": "degC",
+          "provenance": "P0",
+          "source": null
+        },
+        "rationale": "Field reality (R14 pattern)",
+        "derived_from": [
+          "environment.temp*"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-ENV-004",
+        "name": "Design air density (hot & high)",
+        "op": "==",
+        "value": {
+          "magnitude": 1.0792082291101022,
+          "unit": "kilogram / meter ** 3",
+          "provenance": "P0",
+          "source": "ISA 500 m + hot-day offset 23.2 K"
+        },
+        "value_hi": null,
+        "rationale": "All power/thrust sizing at the worst-case density altitude",
+        "derived_from": [
+          "environment.altitude_max",
+          "environment.temp_max"
+        ],
+        "derivation": "rho = p_ISA(alt) / (R (T_ISA(alt) + max(T_max - T_ISA, 0)))"
+      },
+      {
+        "id": "REQ-PWR-001",
+        "name": "Hover throttle (thrust fraction)",
+        "op": "<=",
+        "value": 0.55,
+        "value_hi": null,
+        "rationale": "Hover thrust / max thrust per rotor at sagged bus voltage (project convention; H6 R8 uses 0.50)",
+        "derived_from": [
+          "margins.hover_throttle_max"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-002",
+        "name": "Thrust ratio per rotor",
+        "op": ">=",
+        "value": 2.0,
+        "value_hi": null,
+        "rationale": "T_max/T_hover; H6 derivation: <=50% throttle demands 2:1",
+        "derived_from": [
+          "margins.thrust_ratio_min"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-003",
+        "name": "Energy reserve fraction",
+        "op": ">=",
+        "value": 0.2,
+        "value_hi": null,
+        "rationale": "Mission plan = endurance minus reserve (R4 pattern)",
+        "derived_from": [
+          "margins.reserve_energy_frac"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-004",
+        "name": "Fixed time reserve",
+        "op": ">=",
+        "value": {
+          "magnitude": 2.0,
+          "unit": "minute",
+          "provenance": "P0",
+          "source": null
+        },
+        "value_hi": null,
+        "rationale": "Climb / RTL / landing allowance (sizing-calculator pattern)",
+        "derived_from": [
+          "margins.reserve_time"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-005",
+        "name": "Usable depth of discharge",
+        "op": "<=",
+        "value": 0.8,
+        "value_hi": null,
+        "rationale": "Pack life vs endurance trade (80% DoD standard)",
+        "derived_from": [
+          "margins.dod_usable"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-006",
+        "name": "Survey power factor",
+        "op": "==",
+        "value": 1.15,
+        "value_hi": null,
+        "rationale": "Wind + motion over calm hover",
+        "derived_from": [
+          "margins.survey_power_factor"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-007",
+        "name": "Motor-out thrust fraction (n>=6)",
+        "op": "<=",
+        "value": 0.85,
+        "value_hi": null,
+        "rationale": "Controllable hover with one motor out (R8 pattern); quads exempt (no yaw authority after a failure regardless)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-008",
+        "name": "Pack C-rate margin",
+        "op": ">=",
+        "value": 3.0,
+        "value_hi": null,
+        "rationale": "Pack C-rating >= 3x mean mission C-rate (Powertrain §4)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-PWR-009",
+        "name": "Rotor tip speed",
+        "op": "<=",
+        "value": {
+          "magnitude": 150.0,
+          "unit": "meter / second",
+          "provenance": "P0",
+          "source": "Powertrain §5 rule"
+        },
+        "value_hi": null,
+        "rationale": "Hover tip speed < ~150 m/s (noise, compressibility)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-MAS-001",
+        "name": "MTOW cap",
+        "op": "<=",
+        "value": {
+          "magnitude": 25.0,
+          "unit": "kilogram",
+          "provenance": "P0",
+          "source": "regulatory class"
+        },
+        "value_hi": null,
+        "rationale": "Sub-25 kg class keeps regulatory burden low (R3 pattern)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-MAS-002",
+        "name": "Mass ledger closure",
+        "op": "<=",
+        "value": 0.02,
+        "value_hi": null,
+        "rationale": "Sum of ledger vs MTOW within +/-2% (gate G1)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-MAS-003",
+        "name": "CG offset from hub center",
+        "op": "<=",
+        "value": {
+          "magnitude": 5.0,
+          "unit": "millimeter",
+          "provenance": "P0",
+          "source": "H6 ATP: CG within +/-5 mm"
+        },
+        "value_hi": null,
+        "rationale": "Weigh-and-balance envelope (gate G1)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-STR-001",
+        "name": "Mode exclusion band",
+        "op": "==",
+        "value": 0.15,
+        "value_hi": null,
+        "rationale": "No structural mode within +/-15% of 1P dwell or blade-pass (Airframe doc; gate G4)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-STR-002",
+        "name": "Structural safety factors",
+        "op": "info",
+        "value": "limit x1.5 = ultimate; no yield at limit",
+        "value_hi": null,
+        "rationale": "Airframe load cases LC1-LC7; deep checks via CalculiX out of the fast loop",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-ELC-001",
+        "name": "ESC current rating factor",
+        "op": ">=",
+        "value": 1.3,
+        "value_hi": null,
+        "rationale": "ESC continuous rating >= 1.3x motor max-continuous current (Powertrain §3 sizing rule)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-ELC-002",
+        "name": "Harness voltage drop",
+        "op": "<=",
+        "value": 0.02,
+        "value_hi": null,
+        "rationale": "Total harness dV < 2% of bus at max continuous (Powertrain §8)",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-ELC-003",
+        "name": "Wire temperature rise",
+        "op": "<=",
+        "value": {
+          "magnitude": 30.0,
+          "unit": "delta_degree_Celsius",
+          "provenance": "P0",
+          "source": "Powertrain §8"
+        },
+        "value_hi": null,
+        "rationale": "Conductor temp rise < ~30 C in still air",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-ELC-004",
+        "name": "Battery sag floor",
+        "op": ">=",
+        "value": {
+          "magnitude": 0.0,
+          "unit": "volt",
+          "provenance": "P0",
+          "source": "gate G5"
+        },
+        "value_hi": null,
+        "rationale": "Loaded voltage above per-cell floor at end of usable charge, max-continuous current",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-THM-001",
+        "name": "Hot-day steady temps",
+        "op": "<=",
+        "value": {
+          "magnitude": 35.0,
+          "unit": "degC",
+          "provenance": "P0",
+          "source": null
+        },
+        "value_hi": null,
+        "rationale": "ESC/motor/battery steady-state below derated limits at ambient temp_max (gate G3 uses component limits)",
+        "derived_from": [
+          "environment.temp_max"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-SIM-001",
+        "name": "SITL virtual flight",
+        "op": "==",
+        "value": true,
+        "value_hi": null,
+        "rationale": "Scripted mission completes; failsafes reach safe state (gate G8)",
+        "derived_from": [],
+        "derivation": ""
+      }
+    ]
+  },
+  "template": "printed-quad-mini",
+  "template_version": "0.1.0",
+  "template_params": {
+    "n_rotors": 4,
+    "motor_circle_radius_mm": 100.8,
+    "arm_length_mm": 55.8,
+    "arm_section_mm": "12x18",
+    "arm_f1_hz": 350.9,
+    "plate_thickness_mm": 3.5,
+    "hub_radius_mm": 45.0,
+    "gear_height_mm": 40.0,
+    "material": "CF-PETG",
+    "wheelbase_mm": 201.5
+  },
+  "selections": [
+    {
+      "role": "motor",
+      "component_id": "motor.tmotor.f60pro-kv1950",
+      "qty": 4
+    },
+    {
+      "role": "esc",
+      "component_id": "esc.tmotor.f45a",
+      "qty": 4
+    },
+    {
+      "role": "prop",
+      "component_id": "prop.hqprop.5x43x3",
+      "qty": 4
+    },
+    {
+      "role": "battery",
+      "component_id": "battery.tattu.6s-8000-25c",
+      "qty": 1
+    },
+    {
+      "role": "fc",
+      "component_id": "fc.holybro.kakute-h7",
+      "qty": 1
+    },
+    {
+      "role": "gnss",
+      "component_id": "sensor.holybro.m10",
+      "qty": 1
+    },
+    {
+      "role": "radio",
+      "component_id": "radio.happymodel.elrs-900",
+      "qty": 1
+    }
+  ],
+  "sizing": {
+    "mtow": {
+      "magnitude": 1.415,
+      "unit": "kg",
+      "provenance": "P0",
+      "source": null
+    },
+    "n_rotors": 4,
+    "rho_design": {
+      "magnitude": 1.0792082291101022,
+      "unit": "kg/m^3",
+      "provenance": "P0",
+      "source": null
+    },
+    "rho_sl": {
+      "magnitude": 1.225,
+      "unit": "kg/m^3",
+      "provenance": "P0",
+      "source": null
+    },
+    "disc_loading": {
+      "magnitude": 263.1,
+      "unit": "N/m^2",
+      "provenance": "P0",
+      "source": null
+    },
+    "hover": {
+      "name": "hover SL ISA",
+      "thrust_per_rotor": {
+        "magnitude": 3.4680458802041287,
+        "unit": "N",
+        "provenance": "P0",
+        "source": null
+      },
+      "rotor_speed": {
+        "magnitude": 14591.279516464148,
+        "unit": "rpm",
+        "provenance": "P0",
+        "source": null
+      },
+      "motor_current": {
+        "magnitude": 8.929754060092971,
+        "unit": "A",
+        "provenance": "P0",
+        "source": null
+      },
+      "motor_voltage": {
+        "magnitude": 7.652372771482355,
+        "unit": "V",
+        "provenance": "P0",
+        "source": null
+      },
+      "throttle": 0.3397,
+      "bus_voltage": {
+        "magnitude": 22.528696739066493,
+        "unit": "V",
+        "provenance": "P0",
+        "source": null
+      },
+      "bus_current": {
+        "magnitude": 13.20645390863983,
+        "unit": "A",
+        "provenance": "P0",
+        "source": null
+      },
+      "electrical_power": {
+        "magnitude": 297.5241951062061,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "shaft_power_per_rotor": {
+        "magnitude": 57.83948824837956,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "c_rate": 1.651
+    },
+    "hover_hot_high": {
+      "name": "hover design-density hot-day",
+      "thrust_per_rotor": {
+        "magnitude": 3.4680458802041287,
+        "unit": "N",
+        "provenance": "P0",
+        "source": null
+      },
+      "rotor_speed": {
+        "magnitude": 15545.646838105818,
+        "unit": "rpm",
+        "provenance": "P0",
+        "source": null
+      },
+      "motor_current": {
+        "magnitude": 8.929754060092971,
+        "unit": "A",
+        "provenance": "P0",
+        "source": null
+      },
+      "motor_voltage": {
+        "magnitude": 8.141791910785777,
+        "unit": "V",
+        "provenance": "P0",
+        "source": null
+      },
+      "throttle": 0.3616,
+      "bus_voltage": {
+        "magnitude": 22.515633827828704,
+        "unit": "V",
+        "provenance": "P0",
+        "source": null
+      },
+      "bus_current": {
+        "magnitude": 14.022885896234854,
+        "unit": "A",
+        "provenance": "P0",
+        "source": null
+      },
+      "electrical_power": {
+        "magnitude": 315.73416404904754,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "shaft_power_per_rotor": {
+        "magnitude": 61.62257782749739,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "c_rate": 1.753
+    },
+    "max_continuous": {
+      "name": "max continuous (2x hover)",
+      "thrust_per_rotor": {
+        "magnitude": 6.9360917604082575,
+        "unit": "N",
+        "provenance": "P0",
+        "source": null
+      },
+      "rotor_speed": {
+        "magnitude": 21984.86459431167,
+        "unit": "rpm",
+        "provenance": "P0",
+        "source": null
+      },
+      "motor_current": {
+        "magnitude": 16.659508120185947,
+        "unit": "A",
+        "provenance": "P0",
+        "source": null
+      },
+      "motor_voltage": {
+        "magnitude": 11.59082018982798,
+        "unit": "V",
+        "provenance": "P0",
+        "source": null
+      },
+      "throttle": 0.5233,
+      "bus_voltage": {
+        "magnitude": 22.14956133748651,
+        "unit": "V",
+        "provenance": "P0",
+        "source": null
+      },
+      "bus_current": {
+        "magnitude": 36.902416877675016,
+        "unit": "A",
+        "provenance": "P0",
+        "source": null
+      },
+      "electrical_power": {
+        "magnitude": 817.3723461335602,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "shaft_power_per_rotor": {
+        "magnitude": 174.2949706240768,
+        "unit": "W",
+        "provenance": "P0",
+        "source": null
+      },
+      "c_rate": 4.613
+    },
+    "motor_out": null,
+    "endurance": {
+      "magnitude": 21.6,
+      "unit": "min",
+      "provenance": "P0",
+      "source": null
+    },
+    "usable_energy": {
+      "magnitude": 142.08,
+      "unit": "W*hr",
+      "provenance": "P0",
+      "source": null
+    },
+    "mission_energy": {
+      "magnitude": 130.04085704478652,
+      "unit": "W*hr",
+      "provenance": "P0",
+      "source": null
+    },
+    "hover_efficiency": {
+      "magnitude": 4.48,
+      "unit": "gf/W",
+      "provenance": "P0",
+      "source": null
+    },
+    "tip_speed": {
+      "magnitude": 105.4,
+      "unit": "m/s",
+      "provenance": "P0",
+      "source": null
+    },
+    "cost_usd": 509.0
+  },
+  "mass_ledger": [
+    {
+      "name": "fc",
+      "mass": {
+        "magnitude": 8.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -1.2,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "avionics",
+      "provenance": "P0"
+    },
+    {
+      "name": "gnss",
+      "mass": {
+        "magnitude": 32.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -22.5,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "avionics",
+      "provenance": "P0"
+    },
+    {
+      "name": "radio",
+      "mass": {
+        "magnitude": 3.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 6.75,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -1.5,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "avionics",
+      "provenance": "P0"
+    },
+    {
+      "name": "payload",
+      "mass": {
+        "magnitude": 50.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 9.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "payload",
+      "provenance": "P0"
+    },
+    {
+      "name": "harness+pdb",
+      "mass": {
+        "magnitude": 46.68077847042008,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 22.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "harness",
+      "provenance": "P0"
+    },
+    {
+      "name": "motor-1",
+      "mass": {
+        "magnitude": 33.5,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 71.27636354360399,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "prop-1",
+      "mass": {
+        "magnitude": 4.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 71.27636354360399,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -8.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "esc-1",
+      "mass": {
+        "magnitude": 6.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 53.457272657702994,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 53.45727265770299,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 4.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "arm-1",
+      "mass": {
+        "magnitude": 9.032872735900138,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 39.2019999489822,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 39.20199994898219,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 2.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "structure",
+      "provenance": "P0"
+    },
+    {
+      "name": "motor-2",
+      "mass": {
+        "magnitude": 33.5,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 71.27636354360399,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "prop-2",
+      "mass": {
+        "magnitude": 4.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 71.27636354360399,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -8.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "esc-2",
+      "mass": {
+        "magnitude": 6.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -53.45727265770299,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 53.457272657702994,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 4.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "arm-2",
+      "mass": {
+        "magnitude": 9.032872735900138,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -39.20199994898219,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 39.2019999489822,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 2.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "structure",
+      "provenance": "P0"
+    },
+    {
+      "name": "motor-3",
+      "mass": {
+        "magnitude": 33.5,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -71.276363543604,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "prop-3",
+      "mass": {
+        "magnitude": 4.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -71.276363543604,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -8.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "esc-3",
+      "mass": {
+        "magnitude": 6.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -53.457272657703,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -53.45727265770299,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 4.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "arm-3",
+      "mass": {
+        "magnitude": 9.032872735900138,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": -39.201999948982206,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -39.20199994898219,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 2.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "structure",
+      "provenance": "P0"
+    },
+    {
+      "name": "motor-4",
+      "mass": {
+        "magnitude": 33.5,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -71.276363543604,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "prop-4",
+      "mass": {
+        "magnitude": 4.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 71.27636354360398,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -71.276363543604,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -8.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "esc-4",
+      "mass": {
+        "magnitude": 6.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 53.45727265770299,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -53.457272657703,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 4.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "propulsion",
+      "provenance": "P0"
+    },
+    {
+      "name": "arm-4",
+      "mass": {
+        "magnitude": 9.032872735900138,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 39.20199994898219,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": -39.201999948982206,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 2.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "structure",
+      "provenance": "P0"
+    },
+    {
+      "name": "plates+hardware",
+      "mass": {
+        "magnitude": 79.6125,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": 5.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "structure",
+      "provenance": "P0"
+    },
+    {
+      "name": "battery x1",
+      "mass": {
+        "magnitude": 985.0,
+        "unit": "g",
+        "provenance": "P0",
+        "source": null
+      },
+      "x": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "y": {
+        "magnitude": 0.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "z": {
+        "magnitude": -18.0,
+        "unit": "mm",
+        "provenance": "P0",
+        "source": null
+      },
+      "category": "power",
+      "provenance": "P0"
+    }
+  ],
+  "electrical": {
+    "bus_voltage_nom": {
+      "magnitude": 22.200000000000003,
+      "unit": "V",
+      "provenance": "P0",
+      "source": null
+    },
+    "net_count": 13,
+    "harness_mass_est": {
+      "magnitude": 204.7,
+      "unit": "g",
+      "provenance": "P0",
+      "source": null
+    },
+    "loop_dipole_total": {
+      "magnitude": 0.017365715753409363,
+      "unit": "A*m^2",
+      "provenance": "P0",
+      "source": null
+    },
+    "b_at_sensor": null
+  },
+  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
+  "notes": [
+    "printed arm 12x18 mm: f1 351 Hz, SF 12.4"
+  ]
+}

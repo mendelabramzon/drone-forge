@@ -1,0 +1,127 @@
+"""Design report: requirement-vs-achieved, gate results, budgets, provenance audit.
+
+Engine-owned numbers only; prose slots are deliberately terse (the LLM drafting
+path of §5 may wrap this later — it can never alter the numbers)."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from pathlib import Path
+
+from droneforge.artifacts.common import html_page, table, write_text
+from droneforge.core.design import Design
+from droneforge.core.pq import ProvQ
+from droneforge.verify.gates import GateReport
+
+
+def _achieved_map(design: Design, gates: GateReport) -> dict[str, str]:
+    s = design.sizing
+    g2 = next(r for r in gates.results if r.id == "G2")
+    out = {
+        "REQ-PAY-001": str(design.mission.payload.mass),
+        "REQ-PAY-002": str(design.mission.payload.power),
+        "REQ-PRF-001": f"{s.endurance.q.to('min').magnitude:.1f} min",
+        "REQ-PWR-001": f"{g2.details.get('hover_throttle', 0):.0%}",
+        "REQ-PWR-009": f"{s.tip_speed.q.to('m/s').magnitude:.0f} m/s",
+        "REQ-MAS-001": f"{s.mtow.q.to('kg').magnitude:.2f} kg",
+        "REQ-ENV-004": f"{s.rho_design.q.magnitude:.3f} kg/m^3 (used)",
+    }
+    if design.electrical and design.electrical.b_at_sensor is not None:
+        out["REQ-MAG-001"] = f"{design.electrical.b_at_sensor.q.magnitude:.3f} nT (pre-margin)"
+    if design.mission.speeds:
+        line_km = (s.endurance.q.to("min").magnitude * 60.0
+                   * design.mission.speeds.survey.q.to("m/s").magnitude / 1000.0)
+        out["REQ-PRF-003"] = f"{line_km:.1f} km"
+    return out
+
+
+def build_report(design: Design, db, gates: GateReport, out_dir: Path,
+                 created_utc: str) -> list[Path]:
+    s = design.sizing
+    achieved = _achieved_map(design, gates)
+
+    req_rows, req_cls = [], []
+    for r in design.requirements.requirements:
+        req_rows.append([
+            r.id, r.name, r.describe(), achieved.get(r.id, "—"),
+            r.derivation or r.rationale,
+        ])
+        req_cls.append("")
+
+    gate_rows, gate_cls = [], []
+    for g in gates.results:
+        gate_rows.append([
+            g.id, g.name,
+            f"<span class='{g.status.lower()}'>{g.status}</span>",
+            "<br>".join(g.margins), "<br>".join(g.deltas) or "—",
+            g.provenance_floor,
+        ])
+        gate_cls.append("")
+
+    by_cat = defaultdict(float)
+    for i in design.mass_ledger:
+        by_cat[i.category] += i.mass.q.to("g").magnitude
+    mass_rows = [[c, f"{m:.0f} g", f"{m / (s.mtow.q.to('g').magnitude):.1%}"]
+                 for c, m in sorted(by_cat.items(), key=lambda kv: -kv[1])]
+    mass_rows.append(["<b>total</b>", f"<b>{sum(by_cat.values()):.0f} g</b>",
+                      f"vs MTOW {s.mtow.q.to('g').magnitude:.0f} g"])
+
+    ops = [s.hover, s.hover_hot_high, s.max_continuous] + (
+        [s.motor_out] if s.motor_out else []
+    )
+    op_rows = [[
+        o.name, f"{o.thrust_per_rotor.q.to('N').magnitude:.1f} N",
+        f"{o.rotor_speed.q.to('rpm').magnitude:.0f}",
+        f"{o.motor_current.q.to('A').magnitude:.1f} A",
+        f"{o.bus_current.q.to('A').magnitude:.1f} A",
+        f"{o.electrical_power.q.to('W').magnitude:.0f} W",
+        f"{o.throttle:.0%}", f"{o.c_rate:.1f}C",
+    ] for o in ops]
+
+    # provenance audit over the parameters the chain actually consumed
+    p0_hotspots = []
+    for sel in design.selections:
+        comp = db.get(sel.component_id)
+        for fname in ("kv", "r_phase", "i0", "capacity", "r_int", "e_axial",
+                      "ext_field_dipole"):
+            v = getattr(comp, fname, None)
+            if isinstance(v, ProvQ) and v.provenance.value == "P0":
+                p0_hotspots.append([comp.id, fname, str(v), v.source or ""])
+
+    body = (
+        "<h2>Vehicle</h2>"
+        + table(["", ""], [
+            ["Template", f"{design.template} v{design.template_version}"],
+            ["Configuration", f"{s.n_rotors} rotors · wheelbase "
+             f"{design.template_params.get('wheelbase_mm', '?')} mm"],
+            ["MTOW", f"{s.mtow.q.to('kg').magnitude:.2f} kg"],
+            ["Hover power (design density)",
+             f"{s.hover_hot_high.electrical_power.q.to('W').magnitude:.0f} W"],
+            ["Hover efficiency", f"{s.hover_efficiency.q.magnitude:.1f} gf/W"],
+            ["Endurance (design point)", f"{s.endurance.q.to('min').magnitude:.1f} min"],
+            ["Disc loading", f"{s.disc_loading.q.magnitude:.0f} N/m²"],
+            ["System cost", f"${s.cost_usd:,.0f}"],
+        ])
+        + "<h2>Requirement vs achieved</h2>"
+        + table(["ID", "Requirement", "Target", "Achieved", "Derivation"], req_rows, req_cls)
+        + "<h2>Verification gates</h2>"
+        + table(["Gate", "Name", "Status", "Margins", "Deltas", "Prov floor"],
+                gate_rows, gate_cls)
+        + "<h2>Mass budget</h2>" + table(["Category", "Mass", "Share"], mass_rows)
+        + "<h2>Operating points</h2>"
+        + table(["Point", "T/rotor", "RPM", "I motor", "I bus", "P elec",
+                 "duty", "C-rate"], op_rows)
+        + "<h2>Provenance audit — P0 hotspots</h2>"
+        + "<p class='small'>Every number below is a datasheet claim or class "
+        "prior. Bench them first (cards B1/B2); the ingest pipeline upgrades "
+        "them to P2 and re-gates the design.</p>"
+        + table(["Component", "Parameter", "Value", "Source"], p0_hotspots,
+                ["p0"] * len(p0_hotspots))
+    )
+    path = out_dir / "report" / "design_report.html"
+    write_text(path, html_page(
+        f"Design report — {design.project}", body,
+        f"design {design.design_hash()} · {design.generator} · compiled {created_utc} · "
+        f"DB {design.db_snapshot[:23]}",
+    ))
+    return [path]

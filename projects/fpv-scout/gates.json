@@ -1,0 +1,165 @@
+{
+  "design_hash": "sha256:26c0094832188b67f837d54ac35aef5560ba07dde0c516b6f7d1e43534225ae2",
+  "generator": "droneforge/0.1.0",
+  "results": [
+    {
+      "id": "G1",
+      "name": "Mass & CG",
+      "status": "PASS",
+      "margins": [
+        "ledger 1.414 kg vs MTOW 1.415 kg (-0.04%, limit +/-2%)",
+        "CG offset 0.01 mm (limit 5 mm); CG z -11.7 mm",
+        "inertia diag [0.001, 0.001, 0.002] kg*m^2"
+      ],
+      "deltas": [],
+      "kernels": [
+        "massprops"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "cg_mm": [
+          -0.0,
+          0.01,
+          -11.7
+        ],
+        "inertia_diag": [
+          0.0011,
+          0.0011,
+          0.0018
+        ]
+      }
+    },
+    {
+      "id": "G2",
+      "name": "Power & endurance",
+      "status": "PASS",
+      "margins": [
+        "hover throttle (thrust fraction) 18% (limit 55%)",
+        "thrust ratio 5.67 (min 2.0)",
+        "endurance 21.6 min (req 6); hover 315.734 W [P0] at design density",
+        "hover efficiency 4.48 gf/W [P0]"
+      ],
+      "deltas": [],
+      "kernels": [
+        "rotor",
+        "powertrain",
+        "battery",
+        "endurance"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "t_max_per_rotor_n": 19.65,
+        "hover_throttle": 0.1765
+      }
+    },
+    {
+      "id": "G3",
+      "name": "Thermal (hot-day steady state)",
+      "status": "PASS",
+      "margins": [
+        "ESC: 60 C steady vs limit 90 C (margin 30 K; 3.2 W loss, R_th 8.0)",
+        "motor winding: 45 C steady vs limit 125 C (margin 80 K; 2.0 W loss (Cu x1.35))",
+        "battery: 40 C steady vs limit 60 C (margin 20 K; 3.1 W I^2R, +4.9 K adiabatic over the mission)"
+      ],
+      "deltas": [],
+      "kernels": [
+        "thermal"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G4",
+      "name": "Frequency placement",
+      "status": "PASS",
+      "margins": [
+        "hover 1P 259.1 Hz; exclusion bands: 1P hover dwell [220.2, 298.0] Hz; 3P blade-pass [660.7, 893.9] Hz",
+        "boom/arm f1 350.9 Hz (printed arm 12x18 mm): clears all bands, margin +18%",
+        "notch plan: track 1P at 259.1 Hz + harmonics mask 5"
+      ],
+      "deltas": [],
+      "kernels": [
+        "frequency",
+        "structure"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "notch": {
+          "INS_HNTCH_ENABLE": 1,
+          "INS_HNTCH_MODE": 3,
+          "INS_HNTCH_REF": 1.0,
+          "INS_HNTCH_FREQ": 259.1,
+          "INS_HNTCH_BW": 129.5,
+          "INS_HNTCH_HMNCS": 5
+        }
+      }
+    },
+    {
+      "id": "G5",
+      "name": "Electrical margins",
+      "status": "PASS",
+      "margins": [
+        "ESC 45 A vs 1.3x motor max-cont 21.7 A",
+        "harness dV at max continuous 0.20 V = 0.9% of bus (limit 2%)",
+        "sag floor margin +1.75 V at 20% SoC, 37 A max-cont",
+        "max-cont C-rate 4.6C vs pack 25C cont",
+        "note: synthesized harness mass 205 g deviates >50% from ledger prior 47 g; update the template prior via L8"
+      ],
+      "deltas": [],
+      "kernels": [
+        "powertrain",
+        "battery",
+        "electrical.rules"
+      ],
+      "provenance_floor": "P0",
+      "details": {
+        "net_count": 13
+      }
+    },
+    {
+      "id": "G6",
+      "name": "Harness & magnetics",
+      "status": "PASS",
+      "margins": [
+        "loop ledger: 13 nets, wiring residual moment 17.37 mA*m^2",
+        "magnetic_clean not requested: ledger informative only"
+      ],
+      "deltas": [],
+      "kernels": [
+        "magnetics",
+        "electrical.netlist"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G7",
+      "name": "DFM & printability",
+      "status": "PASS",
+      "margins": [
+        "template printed-quad-mini v0.1.0 (fdm)",
+        "sized: printed arm 12x18 mm: f1 351 Hz, SF 12.4"
+      ],
+      "deltas": [],
+      "kernels": [
+        "templates.printed-quad-mini"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G8",
+      "name": "SITL virtual flight",
+      "status": "SKIP",
+      "margins": [
+        "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain"
+      ],
+      "deltas": [],
+      "kernels": [
+        "verify.sitl (ArduPilot)"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    }
+  ]
+}

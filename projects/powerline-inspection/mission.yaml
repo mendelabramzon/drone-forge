@@ -1,0 +1,22 @@
+# Powerline inspection vehicle — the architecture-spec §4.3 example, targets
+# tuned to what the active catalog honestly closes (35 min @ 2500 m does not;
+# raise endurance to see gate G2 fail with actionable deltas).
+mission: powerline_inspection
+payload:
+  mass: 800 g           # gimbal camera
+  power: 15 W
+  carriage: mounted
+  keepouts: [camera_fov_down]
+endurance: 30 min
+environment:
+  wind: 10 m/s
+  temp: [-10, 40]       # degC
+  altitude_max: 1500 m
+speeds:
+  survey: 6 m/s
+transport: single_case_23kg
+constraints:
+  noise_sensitive: false
+  magnetic_clean: false
+preferences:
+  n_rotors: [4, 6]

@@ -1,0 +1,94 @@
+[
+  {
+    "kind": "fc", "id": "fc.cubepilot.cube-orange-plus", "mpn": "Cube Orange+ standard set", "manufacturer": "CubePilot",
+    "cost_usd": 480.0, "mass": "100 g", "power_draw": "5 W",
+    "imu_count": 3, "pwm_outputs": 14, "uarts": 6, "cans": 2, "firmware": "both",
+    "ports": [
+      {"name": "power1", "kind": "power_in", "connector": "Molex CLIK-Mate 6p"},
+      {"name": "main-out", "kind": "pwm_out"},
+      {"name": "gps1", "kind": "uart", "connector": "JST-GH 8p"},
+      {"name": "telem1", "kind": "uart", "connector": "JST-GH 6p"},
+      {"name": "can1", "kind": "can", "connector": "JST-GH 4p"},
+      {"name": "rc", "kind": "rc_in", "connector": "JST-GH"}
+    ],
+    "notes": "Triple IMU, heated IMU block (cold sites), ADS-B in. GeoMag prototype FC; runs ArduPilot."
+  },
+  {
+    "kind": "fc", "id": "fc.holybro.pixhawk6x", "mpn": "Pixhawk 6X", "manufacturer": "Holybro",
+    "cost_usd": 369.0, "mass": "68 g", "power_draw": "4.5 W",
+    "imu_count": 3, "pwm_outputs": 16, "uarts": 7, "cans": 2, "firmware": "both",
+    "ports": [
+      {"name": "power1", "kind": "power_in", "connector": "Molex CLIK-Mate 6p"},
+      {"name": "main-out", "kind": "pwm_out"},
+      {"name": "gps1", "kind": "uart", "connector": "JST-GH 10p"},
+      {"name": "telem1", "kind": "uart", "connector": "JST-GH 6p"},
+      {"name": "can1", "kind": "can", "connector": "JST-GH 4p"},
+      {"name": "rc", "kind": "rc_in", "connector": "JST-GH"}
+    ],
+    "notes": "Verified $369 (GeoMag BOM alternative)."
+  },
+  {
+    "kind": "fc", "id": "fc.holybro.kakute-h7", "mpn": "Kakute H7 v2", "manufacturer": "Holybro",
+    "cost_usd": 35.0, "mass": "8 g", "power_draw": "2 W",
+    "imu_count": 1, "pwm_outputs": 8, "uarts": 6, "cans": 0, "firmware": "both",
+    "ports": [
+      {"name": "vbat", "kind": "power_in", "connector": "solder pad"},
+      {"name": "motor-out", "kind": "pwm_out", "connector": "solder pad"},
+      {"name": "uart1", "kind": "uart", "connector": "solder pad"},
+      {"name": "rc", "kind": "rc_in", "connector": "solder pad"}
+    ],
+    "notes": "5-inch class FC (printed-quad-mini)."
+  },
+  {
+    "kind": "sensor", "id": "sensor.holybro.h-rtk-f9p", "mpn": "H-RTK F9P Helical", "manufacturer": "Holybro",
+    "cost_usd": 297.0, "mass": "62 g", "sensor_type": "gnss_rtk", "power_draw": "1.2 W",
+    "ports": [{"name": "uart", "kind": "uart", "connector": "JST-GH 10p"}],
+    "notes": "Verified $296.99. cm-level positioning for data geolocation."
+  },
+  {
+    "kind": "sensor", "id": "sensor.holybro.m10", "mpn": "M10 GPS", "manufacturer": "Holybro",
+    "cost_usd": 60.0, "mass": "32 g", "sensor_type": "gnss", "power_draw": "0.3 W",
+    "ports": [{"name": "uart", "kind": "uart", "connector": "JST-GH 10p"}],
+    "notes": "Redundant navigation source (GPS blending)."
+  },
+  {
+    "kind": "sensor", "id": "sensor.lightware.lw20c", "mpn": "LW20/C", "manufacturer": "LightWare",
+    "cost_usd": 299.0, "mass": "20 g", "sensor_type": "lidar", "power_draw": "1 W",
+    "ports": [{"name": "i2c", "kind": "i2c", "connector": "JST-GH 4p"}],
+    "notes": "100 m terrain-following AGL source, IP67."
+  },
+  {
+    "kind": "radio", "id": "radio.rfd.rfd900x", "mpn": "RFD900x (pair)", "manufacturer": "RFDesign",
+    "cost_usd": 320.0, "mass": "30 g", "power_draw": "5 W", "band": "900 MHz", "range_km": 40,
+    "ports": [{"name": "uart", "kind": "uart", "connector": "pin header"}],
+    "notes": ">40 km independent MAVLink link; backup telemetry. Mass = air unit + antennas."
+  },
+  {
+    "kind": "radio", "id": "radio.cubepilot.herelink-air", "mpn": "Herelink 1.1 kit", "manufacturer": "CubePilot",
+    "cost_usd": 1099.0, "mass": "99 g", "power_draw": "6 W", "band": "2.4 GHz", "range_km": 20,
+    "ports": [{"name": "uart", "kind": "uart", "connector": "JST-GH"}],
+    "notes": "RC + HD video + MAVLink, integrated GCS screen. Mass = air unit."
+  },
+  {
+    "kind": "radio", "id": "radio.happymodel.elrs-900", "mpn": "ES900RX ExpressLRS", "manufacturer": "HappyModel",
+    "cost_usd": 20.0, "mass": "3 g", "power_draw": "0.5 W", "band": "900 MHz", "range_km": 10,
+    "ports": [{"name": "uart", "kind": "uart", "connector": "solder pad"}],
+    "notes": "RC link, small classes."
+  },
+  {
+    "kind": "hardware", "id": "hardware.mauch.pl200", "mpn": "PL-200 + 2x BEC", "manufacturer": "Mauch",
+    "cost_usd": 220.0, "mass": "85 g", "category": "power-module",
+    "power_draw": "1 W",
+    "ports": [
+      {"name": "batt", "kind": "power_in", "connector": "AS150U"},
+      {"name": "out", "kind": "power_out", "connector": "XT90"},
+      {"name": "fc-sense", "kind": "power_out", "connector": "Molex CLIK-Mate 6p"}
+    ],
+    "notes": "Accurate current/voltage sensing; redundant 5V/12V rails (GeoMag prototype; custom PDB in v2)."
+  },
+  {
+    "kind": "hardware", "id": "hardware.custom.tow-winch", "mpn": "Servo winch + 4mm Dyneema 5m + release", "manufacturer": "custom",
+    "cost_usd": 180.0, "mass": "500 g", "category": "tow-system",
+    "notes": "Towed-payload carriage: swivel, damper, load cell, emergency release. Build item (GeoMag BOM)."
+  }
+]
