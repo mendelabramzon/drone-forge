@@ -316,6 +316,30 @@
           "margin": "+20.4C",
           "severity": "blocker",
           "detail": ""
+        },
+        {
+          "name": "connector derating (mains)",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": false,
+          "measured": "36.9 A peak",
+          "limit": "32 A (80% of 40 A)",
+          "margin": "-15%",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "connector derating (radio)",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": false,
+          "measured": "1.0 A peak",
+          "limit": "1 A (80% of 1 A)",
+          "margin": "-25%",
+          "severity": "warning",
+          "detail": ""
         }
       ],
       "margins": [
@@ -323,6 +347,10 @@
         "harness dV at max continuous 0.20 V = 0.9% of bus (limit 2%)",
         "sag floor margin +1.75 V at 20% SoC, 37 A max-cont",
         "max-cont C-rate 4.6C vs pack 25C cont",
+        "connector bullet-3.5mm on mains: 115% of derated capacity",
+        "connector JST-GH on radio: 125% of derated capacity",
+        "note: connector bullet-3.5mm on mains at 115% of derated capacity (36.9 A peak vs 32 A derated)",
+        "note: connector JST-GH on radio at 125% of derated capacity (1.0 A peak vs 1 A derated)",
         "note: synthesized harness mass 205 g deviates >50% from ledger prior 47 g; update the template prior via L8"
       ],
       "deltas": [],
@@ -333,7 +361,9 @@
       ],
       "provenance_floor": "P0",
       "details": {
-        "net_count": 13
+        "net_count": 13,
+        "derating_fails": 2,
+        "fuse_recs": 5
       }
     },
     {

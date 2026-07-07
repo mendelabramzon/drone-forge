@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 VEHICLE_STATES = ("designed", "gated", "bench_tested", "flight_tested", "released")
 
 # cards that must pass (when emitted) before the state may advance
-_BENCH_CARDS = ("B1", "B2")
+_BENCH_CARDS = ("B1", "B2", "E1")
 _FLIGHT_CARD = "F1"
 
 

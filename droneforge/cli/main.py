@@ -1075,7 +1075,7 @@ def audit(
         })
 
     testlog = TestLog.load(project)
-    expected = {"B1", "B2", "B3", "F1", "F2"}
+    expected = {"B1", "B2", "B3", "E1", "E2", "F1", "F2"}
     if design.mission.constraints.magnetic_clean:
         expected.add("F3")
     latest = testlog.latest(design.design_hash()) if testlog.entries else {}

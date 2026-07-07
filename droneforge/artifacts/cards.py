@@ -12,6 +12,7 @@ from pathlib import Path
 from droneforge.artifacts.common import html_page, table, write_json, write_text
 from droneforge.core.design import Design
 from droneforge.core.units import qty
+from droneforge.electrical import synthesize_harness
 from droneforge.kernels import powertrain as kpow
 
 
@@ -169,6 +170,53 @@ def make_cards(design: Design, db, gates=None) -> list[dict]:
             "tolerances": {"model_accuracy": "factor 2 pre-correlation, ±30% after"},
             "pass": f"|B| p-p at the flight standoff < {budget} nT",
         })
+    cards += _electrical_cards(design, db)
+    return cards
+
+
+def _electrical_cards(design: Design, db) -> list[dict]:
+    """E1 continuity/isolation and E2 power-up sequence cards."""
+    harness, _ = synthesize_harness(design, db)
+    cards: list[dict] = []
+
+    checklist = harness.continuity_checklist()
+    continuity_nets = [c for c in checklist if c["test"] == "continuity"]
+    isolation_nets = [c for c in checklist if c["test"] == "isolation"]
+    cards.append({
+        "id": "E1", "title": "Harness continuity & isolation", "rig": "dmm",
+        "applies_to": "harness",
+        "procedure": [
+            "Disconnect battery. All connectors mated.",
+            f"Continuity: check {len(continuity_nets)} nets end-to-end "
+            "(DMM beep mode, expect < 0.5 ohm each).",
+            f"Isolation: check {len(isolation_nets)} power nets for "
+            "plus-to-minus shorts (expect > 1 M-ohm each).",
+            "Record any fails with net name.",
+        ],
+        "predictions": [{
+            "nets_to_check": len(continuity_nets),
+            "isolation_checks": len(isolation_nets),
+            "total_checks": len(checklist),
+        }],
+        "tolerances": {"continuity_ohm": 0.5, "isolation_mohm": 1.0},
+        "pass": "all nets continuous, no rail-to-rail shorts",
+        "checklist": checklist,
+    })
+
+    powerup = harness.powerup_sequence()
+    cards.append({
+        "id": "E2", "title": "Power-up sequence", "rig": "bench",
+        "applies_to": "vehicle",
+        "procedure": [step["action"] + ": " + step["verify"] for step in powerup],
+        "predictions": [{
+            "bus_voltage_v": round(harness.bus_voltage_v, 1),
+            "powerup_steps": len(powerup),
+        }],
+        "tolerances": {"voltage_v": 0.5},
+        "pass": "all steps nominal, no anomalies, connectors cool to touch",
+        "powerup_sequence": powerup,
+    })
+
     return cards
 
 
@@ -189,6 +237,12 @@ def card_command(card: dict, design: Design, db, project: str) -> str:
     if cid == "F3":
         return (f"df test record {project} F3 "
                 f"--value b_at_standoff_nt=<measured nT>")
+    if cid == "E1":
+        return (f"df test record {project} E1 "
+                f"--value nets_passed=<count> --value isolation_passed=<count>")
+    if cid == "E2":
+        return (f"df test record {project} E2 "
+                f"--value bus_voltage_v=<measured V>")
     return f"df test record {project} {cid} --value <key>=<value>"
 
 

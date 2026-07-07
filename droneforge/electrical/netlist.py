@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from droneforge.core.design import Design, ElectricalSummary
 from droneforge.core.units import qty
 from droneforge.electrical import rules
+from droneforge.electrical.rules import check_connector_derating, fuse_for
 from droneforge.kernels import magnetics
 
 
@@ -43,6 +44,8 @@ class HarnessDesign:
     mass_g: float = 0.0
     warnings: list[str] = field(default_factory=list)
     ledger_rows: list = field(default_factory=list)  # magnetics.LedgerEntry rows
+    derating: list = field(default_factory=list)  # DeratingResult per net
+    fuse_recs: list = field(default_factory=list)  # (net_name, FuseSpec)
 
     def cut_list(self) -> list[dict]:
         out = []
@@ -57,6 +60,100 @@ class HarnessDesign:
                 }
             )
         return out
+
+    def continuity_checklist(self) -> list[dict]:
+        """Pre-power checklist: DMM continuity on every net, isolation between rails."""
+        items: list[dict] = []
+        seq = 0
+        for n in self.nets:
+            seq += 1
+            items.append({
+                "seq": seq, "test": "continuity", "net": n.name,
+                "from": n.from_node, "to": n.to_node,
+                "connector": n.connector, "awg": n.awg,
+                "conductors": n.conductors,
+                "expect": f"< 0.5 ohm ({n.awg} AWG, {n.length_m * 1000:.0f} mm)",
+                "tool": "DMM continuity mode",
+            })
+        for n in self.nets:
+            if n.kind in ("mains", "feed"):
+                seq += 1
+                items.append({
+                    "seq": seq, "test": "isolation", "net": n.name,
+                    "from": f"{n.from_node} +", "to": f"{n.from_node} −",
+                    "connector": n.connector, "awg": n.awg,
+                    "conductors": n.conductors,
+                    "expect": "> 1 M-ohm (no short between + and −)",
+                    "tool": "DMM resistance mode, 20M range",
+                })
+        return items
+
+    def powerup_sequence(self) -> list[dict]:
+        """Step-by-step energization with expected readings at each stage."""
+        steps: list[dict] = []
+        seq = 0
+
+        seq += 1
+        steps.append({
+            "seq": seq, "action": "Pre-power inspection",
+            "verify": "All connectors seated, no exposed conductors, props OFF",
+            "measure": "Visual",
+            "expect": "No anomalies",
+        })
+
+        seq += 1
+        steps.append({
+            "seq": seq, "action": "Connect battery (mains)",
+            "verify": f"Bus voltage at PDB input",
+            "measure": "DMM across battery connector",
+            "expect": f"{self.bus_voltage_v:.1f} V +/- 0.5 V (nominal bus)",
+        })
+
+        aux = [n for n in self.nets if n.kind == "aux"]
+        if aux:
+            seq += 1
+            steps.append({
+                "seq": seq, "action": "Verify regulated rails",
+                "verify": "FC power-on, status LED",
+                "measure": "DMM at FC power connector",
+                "expect": "5.0 V +/- 0.2 V on BEC output",
+            })
+
+        seq += 1
+        steps.append({
+            "seq": seq, "action": "ESC initialization (no props)",
+            "verify": "ESC startup tones, no motor spin",
+            "measure": "Current clamp on mains",
+            "expect": f"Quiescent draw < 2.0 A total ({len([n for n in self.nets if n.kind == 'feed'])} ESCs)",
+        })
+
+        signal_nets = [n for n in self.nets if n.kind == "signal"]
+        if signal_nets:
+            seq += 1
+            steps.append({
+                "seq": seq, "action": "Signal link check",
+                "verify": "FC telemetry, GNSS lock, radio link",
+                "measure": "GCS heartbeat + satellite count",
+                "expect": "Heartbeat within 5 s, GNSS > 6 sats (outdoor)",
+            })
+
+        seq += 1
+        steps.append({
+            "seq": seq, "action": "Motor spin test (props OFF)",
+            "verify": "Each motor spins correct direction at low throttle",
+            "measure": "Visual direction + current clamp",
+            "expect": "< 3.0 A per string at idle throttle",
+        })
+
+        seq += 1
+        steps.append({
+            "seq": seq, "action": "Disconnect and cool-down check",
+            "verify": "Disconnect battery, feel connectors for heat",
+            "measure": "Touch test or IR thermometer",
+            "expect": "All connectors ambient temperature",
+        })
+
+        return steps
 
 
 def synthesize_harness(design: Design, db) -> tuple[HarnessDesign, ElectricalSummary]:
@@ -136,6 +233,23 @@ def synthesize_harness(design: Design, db) -> tuple[HarnessDesign, ElectricalSum
     add("esc-signal", "signal", "fc", "esc-1..n", 0.05, 0.1,
         feed_len, n_rotors + 1, 2.0, True, 0.05, "JST-GH",
         "DShot + telemetry, twisted with ground")
+
+    # connector derating and fuse recommendations
+    for n in harness.nets:
+        harness.derating.append(
+            check_connector_derating(n.name, n.connector, n.current_peak_a)
+        )
+        if n.kind in ("mains", "feed"):
+            harness.fuse_recs.append(
+                (n.name, fuse_for(n.current_sustained_a, n.current_peak_a))
+            )
+    derate_fails = [d for d in harness.derating if not d.ok]
+    for df in derate_fails:
+        harness.warnings.append(
+            f"connector {df.connector} on {df.net_name} at {df.utilisation:.0%} "
+            f"of derated capacity ({df.peak_a:.1f} A peak vs "
+            f"{df.rating_a * 0.80:.0f} A derated)"
+        )
 
     # loop-area ledger -> field at the sensor (worst-case axial superposition)
     harness.loop_total_am2 = sum(n.loop_moment_am2 for n in harness.nets)

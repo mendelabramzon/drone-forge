@@ -5,6 +5,6 @@
   "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
   "template": "printed-quad-mini",
   "template_version": "0.1.0",
-  "created_utc": "2026-07-07T15:12:12+00:00",
+  "created_utc": "2026-07-07T15:49:19+00:00",
   "kernel_anchors": "geomag-h6"
 }

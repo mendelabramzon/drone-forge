@@ -75,4 +75,46 @@ def build_harness(design: Design, db, out_dir: Path) -> list[Path]:
          "residual_moment_mAm2"],
         rows,
     )
-    return [wv_path, cc_path, cm_path, ll_path]
+
+    # --- continuity checklist ---------------------------------------------------
+    cont_path = hd / "continuity_checklist.csv"
+    checklist = harness.continuity_checklist()
+    write_csv(
+        cont_path,
+        ["seq", "test", "net", "from", "to", "connector", "awg",
+         "conductors", "expect", "tool"],
+        [[c["seq"], c["test"], c["net"], c["from"], c["to"], c["connector"],
+          c["awg"], c["conductors"], c["expect"], c["tool"]] for c in checklist],
+    )
+
+    # --- power-up sequence ------------------------------------------------------
+    pu_path = hd / "powerup_sequence.csv"
+    powerup = harness.powerup_sequence()
+    write_csv(
+        pu_path,
+        ["seq", "action", "verify", "measure", "expect"],
+        [[s["seq"], s["action"], s["verify"], s["measure"], s["expect"]]
+         for s in powerup],
+    )
+
+    # --- connector derating summary ---------------------------------------------
+    dr_path = hd / "derating.csv"
+    write_csv(
+        dr_path,
+        ["net", "connector", "peak_a", "rating_a", "utilisation", "status"],
+        [[d.net_name, d.connector, f"{d.peak_a:.1f}", f"{d.rating_a:.0f}",
+          f"{d.utilisation:.0%}", "OK" if d.ok else "OVER-DERATED"]
+         for d in harness.derating],
+    )
+
+    # --- fuse recommendations ---------------------------------------------------
+    fuse_path = hd / "fuse_recommendations.csv"
+    write_csv(
+        fuse_path,
+        ["net", "fuse_rating_a", "blow_class", "notes"],
+        [[name, f.rating_a, f.blow_class, f.notes]
+         for name, f in harness.fuse_recs],
+    )
+
+    return [wv_path, cc_path, cm_path, ll_path, cont_path, pu_path, dr_path,
+            fuse_path]

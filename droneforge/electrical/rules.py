@@ -80,3 +80,60 @@ def pick_connector(peak_a: float, preferred: str | None = None) -> ConnectorSpec
         if c.rating_a >= peak_a and c.name != "JST-GH":
             return c
     return CONNECTORS[-1]
+
+
+class DeratingResult(NamedTuple):
+    net_name: str
+    connector: str
+    peak_a: float
+    rating_a: float
+    utilisation: float
+    ok: bool
+
+
+def check_connector_derating(
+    net_name: str, connector_name: str, peak_a: float, derate: float = 0.80,
+) -> DeratingResult:
+    """Verify a connector isn't run past derated capacity (default 80%)."""
+    spec = next((c for c in CONNECTORS if c.name == connector_name), None)
+    rating = spec.rating_a if spec else 0.0
+    util = peak_a / (rating * derate) if rating > 0 else 999.0
+    return DeratingResult(net_name, connector_name, peak_a, rating, util, util <= 1.0)
+
+
+class FuseSpec(NamedTuple):
+    rating_a: int
+    blow_class: str  # "fast" | "slow"
+    notes: str
+
+
+FUSE_TABLE: list[FuseSpec] = [
+    FuseSpec(5, "fast", "signal / aux rails"),
+    FuseSpec(10, "fast", ""),
+    FuseSpec(15, "fast", ""),
+    FuseSpec(20, "slow", ""),
+    FuseSpec(30, "slow", ""),
+    FuseSpec(40, "slow", ""),
+    FuseSpec(50, "slow", ""),
+    FuseSpec(60, "slow", ""),
+    FuseSpec(80, "slow", ""),
+    FuseSpec(100, "slow", "high-current mains"),
+    FuseSpec(150, "slow", "heavy-lift mains"),
+]
+
+
+def fuse_for(sustained_a: float, peak_a: float,
+             headroom: float = 1.25) -> FuseSpec:
+    """Select a fuse that won't nuisance-trip at sustained but clears at fault.
+
+    Rule: fuse rating >= sustained * headroom AND <= peak * 2 (fault must blow).
+    """
+    floor = sustained_a * headroom
+    ceil = peak_a * 2.0
+    for f in FUSE_TABLE:
+        if f.rating_a >= floor and f.rating_a <= ceil:
+            return f
+    for f in FUSE_TABLE:
+        if f.rating_a >= floor:
+            return f
+    return FUSE_TABLE[-1]

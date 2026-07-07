@@ -328,13 +328,27 @@
           "margin": "+20.3C",
           "severity": "blocker",
           "detail": ""
+        },
+        {
+          "name": "connector derating (radio)",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": false,
+          "measured": "1.0 A peak",
+          "limit": "1 A (80% of 1 A)",
+          "margin": "-25%",
+          "severity": "warning",
+          "detail": ""
         }
       ],
       "margins": [
         "ESC 80 A vs 1.3x motor max-cont 22.0 A",
         "harness dV at max continuous 0.54 V = 1.2% of bus (limit 2%)",
         "sag floor margin +1.58 V at 20% SoC, 103 A max-cont",
-        "max-cont C-rate 4.7C vs pack 25C cont"
+        "max-cont C-rate 4.7C vs pack 25C cont",
+        "connector JST-GH on radio: 125% of derated capacity",
+        "note: connector JST-GH on radio at 125% of derated capacity (1.0 A peak vs 1 A derated)"
       ],
       "deltas": [],
       "kernels": [
@@ -344,7 +358,9 @@
       ],
       "provenance_floor": "P0",
       "details": {
-        "net_count": 19
+        "net_count": 19,
+        "derating_fails": 1,
+        "fuse_recs": 7
       }
     },
     {

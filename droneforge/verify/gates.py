@@ -522,6 +522,37 @@ def g5_electrical(design: Design, db) -> GateResult:
     if not crate_ok:
         deltas.append("max-continuous exceeds pack C-rating")
 
+    derate_fails = [d for d in harness.derating if not d.ok]
+    if derate_fails:
+        for df in derate_fails:
+            checks.append(GateCheck(
+                name=f"connector derating ({df.net_name})",
+                requirement_ids=["REQ-ELC-001"],
+                passed=False, severity="warning",
+                measured=f"{df.peak_a:.1f} A peak",
+                limit=f"{df.rating_a * 0.80:.0f} A (80% of {df.rating_a:.0f} A)",
+                margin=f"{(1.0 - df.utilisation) * 100:+.0f}%",
+            ))
+            margins.append(
+                f"connector {df.connector} on {df.net_name}: "
+                f"{df.utilisation:.0%} of derated capacity"
+            )
+    else:
+        worst = max(harness.derating, key=lambda d: d.utilisation) if harness.derating else None
+        if worst:
+            checks.append(GateCheck(
+                name="connector derating (worst)",
+                requirement_ids=["REQ-ELC-001"],
+                passed=True, severity="warning",
+                measured=f"{worst.peak_a:.1f} A on {worst.connector}",
+                limit=f"{worst.rating_a * 0.80:.0f} A derated",
+                margin=f"{(1.0 - worst.utilisation) * 100:+.0f}%",
+            ))
+            margins.append(
+                f"worst connector utilisation: {worst.net_name} "
+                f"{worst.connector} at {worst.utilisation:.0%}"
+            )
+
     for w in harness.warnings:
         margins.append(f"note: {w}")
 
@@ -529,7 +560,11 @@ def g5_electrical(design: Design, db) -> GateResult:
     return _result(
         "G5", "Electrical margins", not deltas, margins, deltas,
         ["powertrain", "battery", "electrical.rules"], prov,
-        details={"net_count": len(harness.nets)},
+        details={
+            "net_count": len(harness.nets),
+            "derating_fails": len(derate_fails),
+            "fuse_recs": len(harness.fuse_recs),
+        },
         requirement_ids=["REQ-ELC-001", "REQ-ELC-002", "REQ-ELC-004", "REQ-PWR-008"],
         checks=checks,
     )

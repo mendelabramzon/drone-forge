@@ -84,7 +84,12 @@ def test_full_ladder(tmp_path, geomag_mission, geomag_reqs):
 
     _pass(proj, design, "B1", "thrust_stand")
     _pass(proj, design, "B2", "cycler")
+    st = collect_status(proj, db)
+    assert st["vehicle_state"] == "gated"  # E1 not yet done
+
+    _pass(proj, design, "E1", "dmm")
     _pass(proj, design, "B3", "thrust_stand")
+    _pass(proj, design, "E2", "bench")
     st = collect_status(proj, db)
     assert st["vehicle_state"] == "bench_tested"
     assert "df ingest flight" in st["next"]
