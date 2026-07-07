@@ -281,6 +281,54 @@ def ingest_thrust(
         )
 
 
+@ingest_app.command("battery")
+def ingest_battery(
+    csv_file: Path,
+    component: str = typer.Option(None, "--component",
+                                  help="battery id (default: project selection)"),
+    project: Path = typer.Option(None, help="bind to this project's design/cards"),
+    operator: str = typer.Option(None, help="who ran the cycler (testlog)"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Cycler pulse CSV -> DC-IR + sag vs card B2 -> r_int to P2."""
+    from droneforge.ingest import ingest_battery_csv
+
+    cdb = _open_db(db)
+    design_hash, cards, series = None, None, 1
+    if project is not None:
+        design_hash = _load_lock(project).design_hash
+        sel = _load_design(project).selection("battery")
+        component = component or sel.component_id
+        series = sel.qty
+        cpath = project / "out" / "test_cards" / "cards.json"
+        if cpath.exists():
+            cards = json.loads(cpath.read_text())
+    if component is None:
+        console.print("[red]--component required when no --project is given[/red]")
+        raise typer.Exit(2)
+    result = ingest_battery_csv(
+        cdb, component, csv_file, design_hash, cards,
+        series=series, project=project, operator=operator,
+    )
+    console.print(
+        f"[green]ingested[/green] {result.n_rows} rows; "
+        f"R0 {result.r0_mohm_pack:.1f} mohm/pack"
+        + "".join(f", sag@{k:.0f}C {v:.2f} V" for k, v in sorted(result.sag_v.items()))
+    )
+    for u in result.upgraded:
+        console.print(f"  upgraded: {u}")
+    _print_correlation(result.correlation)
+    for n in result.notes:
+        console.print(f"  [dim]{n}[/dim]")
+    if project is not None and result.correlation:
+        console.print(f"  testlog: recorded B2 -> {project}/testlog.json")
+    if result.correlation and not result.all_within_band:
+        console.print(
+            "[yellow]outside tolerance band -> re-check the pack, "
+            "then `df regate` (the DB now carries the P2 numbers)[/yellow]"
+        )
+
+
 @db_app.command("init")
 def db_init(db: str = typer.Option(None, "--db")):
     """Create and seed the component DB."""
