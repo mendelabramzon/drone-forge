@@ -18,8 +18,10 @@ from droneforge import GENERATOR, __version__
 app = typer.Typer(add_completion=False, no_args_is_help=True, rich_markup_mode=None)
 db_app = typer.Typer(no_args_is_help=True)
 ingest_app = typer.Typer(no_args_is_help=True)
+test_app = typer.Typer(no_args_is_help=True)
 app.add_typer(db_app, name="db", help="Component database")
 app.add_typer(ingest_app, name="ingest", help="Test-loop ingestion (L8)")
+app.add_typer(test_app, name="test", help="Test campaign: record results, view the ledger")
 console = Console()
 
 
@@ -380,6 +382,83 @@ def ingest_flight(
             "[yellow]outside tolerance band -> the model or the build is off; "
             "check B1/B2 first, then `df regate`[/yellow]"
         )
+
+
+def _load_cards(project: Path) -> dict:
+    cpath = project / "out" / "test_cards" / "cards.json"
+    if not cpath.exists():
+        console.print(f"[red]no test cards in {project}/out — run `df artifacts` first[/red]")
+        raise typer.Exit(2)
+    return json.loads(cpath.read_text())
+
+
+@test_app.command("record")
+def test_record(
+    project: Path,
+    card_id: str = typer.Argument(..., help="card to record, e.g. F2 or F3"),
+    value: list[str] = typer.Option(..., "--value", "-v",
+                                    help="key=number, repeatable"),
+    operator: str = typer.Option(None, help="who ran the test"),
+):
+    """Record measured values against a test card (F2 hammer, F3 signature...)."""
+    from droneforge.ingest.manual import record_card_result
+
+    values = {}
+    for item in value:
+        key, _, raw = item.partition("=")
+        try:
+            values[key.strip()] = float(raw)
+        except ValueError:
+            console.print(f"[red]--value needs key=number, got '{item}'[/red]")
+            raise typer.Exit(2)
+    design_hash = _load_lock(project).design_hash
+    cards = _load_cards(project)
+    try:
+        entry, rows, notes = record_card_result(
+            project, card_id.upper(), values, cards, design_hash,
+            operator=operator,
+        )
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(2)
+    _print_correlation(rows)
+    for n in notes:
+        console.print(f"  [dim]{n}[/dim]")
+    color = "green" if entry.verdict == "pass" else "red"
+    console.print(
+        f"[{color}]{entry.card_id} {entry.verdict}[/{color}] "
+        f"-> {project}/testlog.json"
+    )
+
+
+@test_app.command("log")
+def test_log(project: Path):
+    """The project's test ledger: every recorded card result."""
+    from droneforge.core.testlog import TestLog
+
+    log = TestLog.load(project)
+    if not log.entries:
+        console.print("testlog is empty — bench and ingest, or `df test record`")
+        return
+    current = None
+    lpath = project / "design.lock"
+    if lpath.exists():
+        current = _load_lock(project).design_hash
+    t = Table(title=f"testlog — {project} ({len(log.entries)} entries)")
+    for col in ("when", "card", "rig", "verdict", "operator", "source", "design"):
+        t.add_column(col)
+    for e in log.entries:
+        color = "green" if e.verdict == "pass" else "red"
+        stale = (
+            "current" if current and e.design_hash == current
+            else "[yellow]stale[/yellow]"
+        )
+        t.add_row(
+            e.recorded_utc, e.card_id, e.rig,
+            f"[{color}]{e.verdict}[/{color}]",
+            e.operator or "-", e.source or "-", stale,
+        )
+    console.print(t)
 
 
 @db_app.command("init")
