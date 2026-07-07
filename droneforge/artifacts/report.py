@@ -72,20 +72,37 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
     req_rows, req_cls = [], []
     for r in design.requirements.requirements:
         req_rows.append([
-            r.id, r.name, r.describe(), achieved.get(r.id, "—"),
+            r.id, r.category.value, r.name, r.describe(),
+            achieved.get(r.id, "—"),
             r.derivation or r.rationale,
         ])
         req_cls.append("")
 
     gate_rows, gate_cls = [], []
     for g in gates.results:
+        reqs_col = ", ".join(g.requirement_ids) if g.requirement_ids else "—"
         gate_rows.append([
             g.id, g.name,
             f"<span class='{g.status.lower()}'>{g.status}</span>",
+            reqs_col,
             "<br>".join(g.margins), "<br>".join(g.deltas) or "—",
             g.provenance_floor,
         ])
         gate_cls.append("")
+
+    check_rows, check_cls = [], []
+    for g in gates.results:
+        for c in g.checks:
+            tag = "pass" if c.passed else "fail"
+            sev = "" if c.severity == "blocker" else f" ({c.severity})"
+            check_rows.append([
+                g.id,
+                c.name + sev,
+                ", ".join(c.requirement_ids) or "—",
+                f"<span class='{tag}'>{tag.upper()}</span>",
+                c.measured, c.limit, c.margin,
+            ])
+            check_cls.append("" if c.passed else "p0")
 
     by_cat = defaultdict(float)
     for i in design.mass_ledger:
@@ -130,10 +147,16 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
             ["System cost", f"${s.cost_usd:,.0f}"],
         ])
         + "<h2>Requirement vs achieved</h2>"
-        + table(["ID", "Requirement", "Target", "Achieved", "Derivation"], req_rows, req_cls)
+        + table(["ID", "Category", "Requirement", "Target", "Achieved", "Derivation"],
+                req_rows, req_cls)
         + "<h2>Verification gates</h2>"
-        + table(["Gate", "Name", "Status", "Margins", "Deltas", "Prov floor"],
+        + table(["Gate", "Name", "Status", "Requirements", "Margins", "Deltas", "Prov floor"],
                 gate_rows, gate_cls)
+        + "<h2>Gate checks — structured margins</h2>"
+        + "<p class='small'>Each sub-check within a gate, with measured values, "
+        "limits, and margins. Failed checks are highlighted.</p>"
+        + table(["Gate", "Check", "Requirement", "Status", "Measured", "Limit", "Margin"],
+                check_rows, check_cls)
         + "<h2>Mass budget</h2>" + table(["Category", "Mass", "Share"], mass_rows)
         + "<h2>Operating points</h2>"
         + table(["Point", "T/rotor", "RPM", "I motor", "I bus", "P elec",

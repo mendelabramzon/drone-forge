@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,11 +11,34 @@ from pydantic import BaseModel, ConfigDict, Field
 from droneforge.core.pq import ProvQ
 
 
+class RequirementCategory(str, Enum):
+    payload = "payload"
+    performance = "performance"
+    environment = "environment"
+    power = "power"
+    mass = "mass"
+    structure = "structure"
+    electrical = "electrical"
+    thermal = "thermal"
+    magnetics = "magnetics"
+    transport = "transport"
+    assurance = "assurance"
+
+
+class RequirementStatus(str, Enum):
+    draft = "draft"
+    approved = "approved"
+    superseded = "superseded"
+    waived = "waived"
+
+
 class Requirement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str  # "REQ-PWR-003"
     name: str
+    category: RequirementCategory = RequirementCategory.payload
+    status: RequirementStatus = RequirementStatus.approved
     op: Literal["<=", ">=", "==", "range", "info"]
     value: ProvQ | float | int | bool | str
     value_hi: ProvQ | None = None  # for op == "range"
@@ -46,3 +71,12 @@ class RequirementSet(BaseModel):
 
     def has(self, req_id: str) -> bool:
         return any(r.id == req_id for r in self.requirements)
+
+    def by_category(self) -> dict[RequirementCategory, list[Requirement]]:
+        groups: dict[RequirementCategory, list[Requirement]] = defaultdict(list)
+        for r in self.requirements:
+            groups[r.category].append(r)
+        return dict(groups)
+
+    def ids_for(self, *categories: RequirementCategory) -> list[str]:
+        return [r.id for r in self.requirements if r.category in categories]

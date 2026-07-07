@@ -23,13 +23,29 @@ from droneforge.kernels import frequency, massprops, powertrain, structure, ther
 G0 = 9.80665
 
 
+class GateCheck(BaseModel):
+    """One sub-check within a gate — structured margin data for traceability."""
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    requirement_ids: list[str] = Field(default_factory=list)
+    passed: bool = True
+    measured: str = ""
+    limit: str = ""
+    margin: str = ""
+    severity: Literal["blocker", "warning", "open_item"] = "blocker"
+    detail: str = ""
+
+
 class GateResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     name: str
     status: Literal["PASS", "FAIL", "SKIP"]
+    requirement_ids: list[str] = Field(default_factory=list)
+    severity: Literal["blocker", "warning", "open_item", "waived"] = "blocker"
+    checks: list[GateCheck] = Field(default_factory=list)
     margins: list[str] = Field(default_factory=list)
-    deltas: list[str] = Field(default_factory=list)  # actionable, on FAIL
+    deltas: list[str] = Field(default_factory=list)
     kernels: list[str] = Field(default_factory=list)
     provenance_floor: str = "P0"
     details: dict = Field(default_factory=dict)
@@ -39,7 +55,7 @@ class GateReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
     design_hash: str
     generator: str
-    db_snapshot: str = ""  # the DB these margins were computed against
+    db_snapshot: str = ""
     results: list[GateResult]
 
     @property
@@ -55,9 +71,12 @@ class GateReport(BaseModel):
         return not self.failed
 
 
-def _result(id_, name, ok, margins, deltas, kernels, prov="P0", details=None):
+def _result(id_, name, ok, margins, deltas, kernels, prov="P0", details=None,
+            requirement_ids=None, checks=None):
     return GateResult(
         id=id_, name=name, status="PASS" if ok else "FAIL",
+        requirement_ids=requirement_ids or [],
+        checks=checks or [],
         margins=margins, deltas=deltas if not ok else [], kernels=kernels,
         provenance_floor=prov, details=details or {},
     )
@@ -90,14 +109,34 @@ def g1_mass_cg(design: Design) -> GateResult:
     prov = weakest(
         *[Provenance(i.provenance) for i in design.mass_ledger]
     ).value
-    deltas = []
-    if abs(closure) > tol:
+    deltas, checks = [], []
+    closure_ok = abs(closure) <= tol
+    checks.append(GateCheck(
+        name="ledger closure", requirement_ids=["REQ-MAS-002"],
+        passed=closure_ok,
+        measured=f"{closure:+.2%}", limit=f"+/-{tol:.0%}",
+        margin=f"{(tol - abs(closure)) / tol:+.0%} of budget",
+    ))
+    if not closure_ok:
         deltas.append(
             f"ledger closes at {closure:+.1%} vs +/-{tol:.0%}: reconcile template "
             f"mass prior with itemized masses (delta {total - mtow:+.3f} kg)"
         )
-    if cg_xy > cg_max_mm:
+    cg_ok = cg_xy <= cg_max_mm
+    checks.append(GateCheck(
+        name="CG offset", requirement_ids=["REQ-MAS-003"],
+        passed=cg_ok,
+        measured=f"{cg_xy:.2f} mm", limit=f"{cg_max_mm:.0f} mm",
+        margin=f"{cg_max_mm - cg_xy:+.1f} mm",
+    ))
+    if not cg_ok:
         deltas.append(f"CG offset {cg_xy:.1f} mm > {cg_max_mm:.0f} mm: rebalance battery bay")
+    checks.append(GateCheck(
+        name="inertia sanity", requirement_ids=[],
+        passed=izz_ok,
+        measured=f"Izz {inertia[2,2]:.3f}",
+        limit=f"0.95 x max(Ixx, Iyy) = {0.95*max(inertia[0,0], inertia[1,1]):.3f}",
+    ))
     if not izz_ok:
         deltas.append("inertia sanity: Izz should dominate for a flat multirotor")
     return _result(
@@ -110,6 +149,8 @@ def g1_mass_cg(design: Design) -> GateResult:
         deltas, ["massprops"], prov,
         details={"cg_mm": [round(float(v), 2) for v in cg_mm],
                  "inertia_diag": [round(float(inertia[i, i]), 4) for i in range(3)]},
+        requirement_ids=["REQ-MAS-001", "REQ-MAS-002", "REQ-MAS-003"],
+        checks=checks,
     )
 
 
@@ -151,17 +192,46 @@ def g2_power_endurance(design: Design, db) -> GateResult:
         motor.kv.provenance, motor.r_phase.provenance, motor.i0.provenance
     ).value
 
-    deltas = []
-    if throttle > thr_max:
+    deltas, checks = [], []
+    thr_ok = throttle <= thr_max
+    checks.append(GateCheck(
+        name="hover throttle", requirement_ids=["REQ-PWR-001"],
+        passed=thr_ok,
+        measured=f"{throttle:.0%}", limit=f"{thr_max:.0%}",
+        margin=f"{(thr_max - throttle) / thr_max:+.0%}",
+    ))
+    if not thr_ok:
         deltas.append(
             f"hover throttle {throttle:.0%} > {thr_max:.0%}: larger props/more "
             f"rotors, or -{(throttle/thr_max - 1) * s.mtow.q.to('kg').magnitude:.1f} kg MTOW"
         )
-    if ratio < ratio_min:
+    ratio_ok = ratio >= ratio_min
+    checks.append(GateCheck(
+        name="thrust ratio", requirement_ids=["REQ-PWR-002"],
+        passed=ratio_ok,
+        measured=f"{ratio:.2f}", limit=f"{ratio_min:.1f}",
+        margin=f"{ratio - ratio_min:+.2f}",
+    ))
+    if not ratio_ok:
         deltas.append(f"thrust ratio {ratio:.2f} < {ratio_min:.1f}")
-    if s.n_rotors >= 6 and mo > mo_max:
-        deltas.append(f"motor-out demand {mo:.0%} of max thrust > {mo_max:.0%}")
-    if endurance < end_req:
+    if s.n_rotors >= 6:
+        mo_ok = mo <= mo_max
+        checks.append(GateCheck(
+            name="motor-out demand", requirement_ids=["REQ-PWR-007"],
+            passed=mo_ok,
+            measured=f"{mo:.0%}", limit=f"{mo_max:.0%}",
+            margin=f"{(mo_max - mo) / mo_max:+.0%}",
+        ))
+        if not mo_ok:
+            deltas.append(f"motor-out demand {mo:.0%} of max thrust > {mo_max:.0%}")
+    end_ok = endurance >= end_req
+    checks.append(GateCheck(
+        name="endurance", requirement_ids=["REQ-PRF-001"],
+        passed=end_ok,
+        measured=f"{endurance:.1f} min", limit=f"{end_req:.0f} min",
+        margin=f"{endurance - end_req:+.1f} min",
+    ))
+    if not end_ok:
         deltas.append(
             f"endurance {endurance:.1f} < {end_req:.0f} min: +{(end_req - endurance) / 60.0 * s.hover_hot_high.electrical_power.q.to('W').magnitude:.0f} Wh usable "
             "energy, or larger discs (lower disc loading)"
@@ -177,6 +247,8 @@ def g2_power_endurance(design: Design, db) -> GateResult:
         ],
         deltas, ["rotor", "powertrain", "battery", "endurance"], prov,
         details={"t_max_per_rotor_n": round(tmax, 2), "hover_throttle": round(throttle, 4)},
+        requirement_ids=["REQ-PWR-001", "REQ-PWR-002", "REQ-PWR-007", "REQ-PRF-001"],
+        checks=checks,
     )
 
 
@@ -237,13 +309,22 @@ def g3_thermal(design: Design, db) -> GateResult:
         f"{p_batt:.1f} W I^2R, +{dt_batt:.1f} K adiabatic over the mission",
     ))
 
+    gate_checks = []
     for name, t, lim, note in checks:
         margin = lim - t
         margins.append(
             f"{name}: {t - 273.15:.0f} C steady vs limit {lim - 273.15:.0f} C "
             f"(margin {margin:.0f} K; {note})"
         )
-        if margin < 0:
+        chk_ok = margin >= 0
+        gate_checks.append(GateCheck(
+            name=f"thermal {name}", requirement_ids=["REQ-THM-001"],
+            passed=chk_ok,
+            measured=f"{t - 273.15:.0f} C", limit=f"{lim - 273.15:.0f} C",
+            margin=f"{margin:+.0f} K",
+            detail=note,
+        ))
+        if not chk_ok:
             deltas.append(
                 f"{name} exceeds hot-day limit by {-margin:.0f} K: more airflow, "
                 "lower hover current, or derate"
@@ -252,6 +333,8 @@ def g3_thermal(design: Design, db) -> GateResult:
     return _result(
         "G3", "Thermal (hot-day steady state)", not deltas, margins, deltas,
         ["thermal"], prov,
+        requirement_ids=["REQ-THM-001"],
+        checks=gate_checks,
     )
 
 
@@ -300,19 +383,35 @@ def g4_frequency(design: Design, db) -> GateResult:
         + f", margin {placement.worst_margin:+.0%}",
         f"notch plan: track 1P at {notch['INS_HNTCH_FREQ']} Hz + harmonics mask {notch['INS_HNTCH_HMNCS']}",
     ]
-    deltas = []
+    deltas, checks = [], []
+    checks.append(GateCheck(
+        name="mode placement", requirement_ids=["REQ-STR-001"],
+        passed=placement.ok,
+        measured=f"{f1:.1f} Hz",
+        limit=f"clear all ±{excl:.0%} bands",
+        margin=f"{placement.worst_margin:+.0%} from nearest band",
+    ))
     if not placement.ok:
         deltas.append(
             f"mode {f1:.1f} Hz inside '{placement.worst_band}': stiffer tube/section, "
             "shorter boom, or different prop diameter (moves 1P)"
         )
-    if f1 < 12.0:
+    floor_ok = f1 >= 12.0
+    checks.append(GateCheck(
+        name="control floor", requirement_ids=["REQ-STR-001"],
+        passed=floor_ok,
+        measured=f"{f1:.1f} Hz", limit="12.0 Hz",
+        margin=f"{f1 - 12.0:+.1f} Hz",
+    ))
+    if not floor_ok:
         deltas.append(f"boom mode {f1:.1f} Hz below 12 Hz control floor: stiffen")
     return _result(
         "G4", "Frequency placement", not deltas, margins, deltas,
         ["frequency", "structure"], prov,
         details={"notch": notch, "boom_f1_hz": round(f1, 1),
                  "hover_1p_hz": round(hover_1p, 1)},
+        requirement_ids=["REQ-STR-001", "REQ-STR-002"],
+        checks=checks,
     )
 
 
@@ -331,11 +430,19 @@ def g5_electrical(design: Design, db) -> GateResult:
     series = design.selection("battery").qty
     op_max = design.sizing.max_continuous
 
-    margins, deltas = [], []
+    margins, deltas, checks = [], [], []
 
     i_motor_max = op_max.motor_current.q.to("A").magnitude
     esc_a = esc.cont_current.q.to("A").magnitude
-    if esc_a < esc_factor * i_motor_max:
+    esc_ok = esc_a >= esc_factor * i_motor_max
+    checks.append(GateCheck(
+        name="ESC current rating", requirement_ids=["REQ-ELC-001"],
+        passed=esc_ok,
+        measured=f"{esc_a:.0f} A",
+        limit=f"{esc_factor}x {i_motor_max:.1f} = {esc_factor * i_motor_max:.1f} A",
+        margin=f"{esc_a - esc_factor * i_motor_max:+.1f} A",
+    ))
+    if not esc_ok:
         deltas.append(
             f"ESC {esc_a:.0f} A < {esc_factor}x motor max-cont {i_motor_max:.1f} A"
         )
@@ -353,11 +460,18 @@ def g5_electrical(design: Design, db) -> GateResult:
     )
     dv_total = sum(n.dv_v for n in series_path) + feed_worst + phase_worst
     v_bus = harness.bus_voltage_v
+    dv_ok = dv_total / v_bus <= dv_frac_max
+    checks.append(GateCheck(
+        name="harness voltage drop", requirement_ids=["REQ-ELC-002"],
+        passed=dv_ok,
+        measured=f"{dv_total / v_bus:.1%}", limit=f"{dv_frac_max:.0%}",
+        margin=f"{(dv_frac_max - dv_total / v_bus) * 100:+.1f} pp",
+    ))
     margins.append(
         f"harness dV at max continuous {dv_total:.2f} V = {dv_total / v_bus:.1%} "
         f"of bus (limit {dv_frac_max:.0%})"
     )
-    if dv_total / v_bus > dv_frac_max:
+    if not dv_ok:
         deltas.append(
             f"harness drop {dv_total / v_bus:.1%} > {dv_frac_max:.0%}: thicker "
             "mains/feeds or shorter runs"
@@ -370,21 +484,36 @@ def g5_electrical(design: Design, db) -> GateResult:
         battery.v_cell_min_loaded.q,
         battery.ocv_soc_v_per_cell or None,
     ).magnitude
+    sag_ok = sag_margin >= 0
+    checks.append(GateCheck(
+        name="sag floor", requirement_ids=["REQ-ELC-004"],
+        passed=sag_ok,
+        measured=f"{sag_margin:+.2f} V margin",
+        limit=">= 0 V",
+        margin=f"{sag_margin:+.2f} V",
+    ))
     margins.append(
         f"sag floor margin {sag_margin:+.2f} V at {1 - dod:.0%} SoC, "
         f"{i_bus_max:.0f} A max-cont"
     )
-    if sag_margin < 0:
+    if not sag_ok:
         deltas.append(
             f"pack hits loaded floor {-sag_margin:.2f} V early: lower R0 pack, "
             "higher C-rating, or reduce usable DoD"
         )
 
     c_rate = op_max.c_rate
+    crate_ok = c_rate <= battery.c_rate_cont
+    checks.append(GateCheck(
+        name="C-rate", requirement_ids=["REQ-PWR-008"],
+        passed=crate_ok,
+        measured=f"{c_rate:.1f}C", limit=f"{battery.c_rate_cont:.0f}C",
+        margin=f"{battery.c_rate_cont - c_rate:+.1f}C",
+    ))
     margins.append(
         f"max-cont C-rate {c_rate:.1f}C vs pack {battery.c_rate_cont:.0f}C cont"
     )
-    if c_rate > battery.c_rate_cont:
+    if not crate_ok:
         deltas.append("max-continuous exceeds pack C-rating")
 
     for w in harness.warnings:
@@ -395,6 +524,8 @@ def g5_electrical(design: Design, db) -> GateResult:
         "G5", "Electrical margins", not deltas, margins, deltas,
         ["powertrain", "battery", "electrical.rules"], prov,
         details={"net_count": len(harness.nets)},
+        requirement_ids=["REQ-ELC-001", "REQ-ELC-002", "REQ-ELC-004", "REQ-PWR-008"],
+        checks=checks,
     )
 
 
@@ -417,16 +548,25 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
         f"loop ledger: {len(harness.nets)} nets, wiring residual moment "
         f"{harness.loop_total_am2 * 1000:.2f} mA*m^2",
     ]
-    deltas = []
+    deltas, gate_checks = [], []
     untwisted_power = [
         n.name for n in harness.nets if n.kind in ("mains", "feed", "aux") and not n.twisted
     ]
-    if untwisted_power:
+    twist_ok = not untwisted_power
+    gate_checks.append(GateCheck(
+        name="twist policy", requirement_ids=[],
+        passed=twist_ok,
+        measured="all power nets twisted" if twist_ok else f"untwisted: {', '.join(untwisted_power)}",
+        limit="all power nets twisted",
+    ))
+    if not twist_ok:
         deltas.append(f"untwisted power nets: {', '.join(untwisted_power)}")
     prov = "P0"
     details: dict = {}
+    req_ids = []
 
     if design.mission.constraints.magnetic_clean:
+        req_ids = ["REQ-MAG-001", "REQ-MAG-002"]
         budget = design.requirements.value("REQ-MAG-001").to("nT").magnitude
         so = design.mission.payload.standoff
         standoff = so.q if so is not None else _qty(4, "m")
@@ -438,11 +578,18 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
         details = {"budget_nt": round(budget, 3),
                    "b_wiring_nt": round(b_wiring, 3),
                    "standoff_m": round(standoff.to("m").magnitude, 2)}
+        wiring_ok = b_w_m <= budget
+        gate_checks.append(GateCheck(
+            name="wiring field at sensor", requirement_ids=["REQ-MAG-001"],
+            passed=wiring_ok,
+            measured=f"{b_w_m:.3f} nT (x{MAG_PRECORRELATION_MARGIN})",
+            limit=f"{budget:.2f} nT", margin=f"{budget - b_w_m:+.3f} nT",
+        ))
         margins.append(
             f"wiring loops at sensor: {b_wiring:.3f} nT; "
             f"x{MAG_PRECORRELATION_MARGIN} = {b_w_m:.3f} nT vs budget {budget:.2f} nT"
         )
-        if b_w_m > budget:
+        if not wiring_ok:
             deltas.append(
                 f"harness loops alone {b_w_m:.3f} nT > {budget:.2f} nT: tighter "
                 "twist pitch, smaller pair separation, or longer drift line"
@@ -472,6 +619,13 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
                         f"{budget:.2f} nT: longer drift line or cleaner motors"
                     )
             else:
+                gate_checks.append(GateCheck(
+                    name="motor dipole (P0 prior)", requirement_ids=["REQ-MAG-001"],
+                    passed=True, severity="open_item",
+                    measured=f"{b_motors:.2f} nT projected",
+                    limit=f"{budget:.2f} nT budget",
+                    detail="card F3 (wooden-rig signature) must run before release",
+                ))
                 margins.append(
                     f"OPEN ITEM — motor set projected {b_motors:.2f} nT from P0 "
                     f"class priors (worst-case coherent sum, no cancellation "
@@ -484,6 +638,8 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
     return _result(
         "G6", "Harness & magnetics", not deltas, margins, deltas,
         ["magnetics", "electrical.netlist"], prov, details=details,
+        requirement_ids=req_ids,
+        checks=gate_checks,
     )
 
 
@@ -500,16 +656,33 @@ def g7_dfm(design: Design, db) -> GateResult:
     margins = [f"template {template.name} v{template.version} ({template.process})"]
     margins += [f"sized: {n}" for n in fit.notes]
     deltas = [f"{v.rule}: {v.detail}" for v in fit.dfm]
+    checks = []
 
+    for v in fit.dfm:
+        checks.append(GateCheck(
+            name=f"DFM: {v.rule}", passed=False,
+            detail=v.detail,
+        ))
     for sel in design.selections:
         comp = db.get(sel.component_id)
         if comp.status == "obsolete":
             deltas.append(f"{sel.role} {comp.id} is obsolete in the DB")
+            checks.append(GateCheck(
+                name=f"component status: {sel.role}", passed=False,
+                measured="obsolete", limit="active or risky",
+            ))
         elif comp.status == "risky":
             margins.append(f"note: {sel.role} {comp.id} has status 'risky'")
+            checks.append(GateCheck(
+                name=f"component status: {sel.role}", passed=True,
+                severity="warning",
+                measured="risky", limit="active",
+            ))
     return _result(
         "G7", "DFM & printability", not deltas, margins, deltas,
         ["templates." + design.template], "P0",
+        requirement_ids=[],
+        checks=checks,
     )
 
 
@@ -522,6 +695,7 @@ def g8_sitl(design: Design, db) -> GateResult:
     status, margins, deltas = sitl.run_virtual_flight(design, db)
     return GateResult(
         id="G8", name="SITL virtual flight", status=status,
+        requirement_ids=["REQ-SIM-001"],
         margins=margins, deltas=deltas, kernels=["verify.sitl (ArduPilot)"],
         provenance_floor="P0",
     )

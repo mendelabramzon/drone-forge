@@ -784,6 +784,311 @@ def doctor():
         console.print("  cad extra (M2): [yellow]not installed[/yellow] — uv sync --extra cad")
 
 
+@app.command()
+def audit(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """P0 assumptions, weakest margins, missing tests, and next action."""
+    from droneforge.core.testlog import TestLog
+    from droneforge.verify.gates import GateReport
+    from droneforge.verify.recompute import audit_provenance
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+
+    p0_items = [e for e in audit_provenance(design, cdb) if e["provenance"] == "P0"]
+    p1_items = [e for e in audit_provenance(design, cdb) if e["provenance"] == "P1"]
+
+    gpath = project / "gates.json"
+    gate_checks_ranked = []
+    if gpath.exists():
+        gates = GateReport.model_validate_json(gpath.read_text())
+        for g in gates.results:
+            for c in g.checks:
+                if c.passed and c.margin:
+                    gate_checks_ranked.append({
+                        "gate": g.id, "check": c.name, "margin": c.margin,
+                        "reqs": c.requirement_ids,
+                    })
+
+    testlog = TestLog.load(project)
+    expected = {"B1", "B2", "B3", "F1", "F2"}
+    if design.mission.constraints.magnetic_clean:
+        expected.add("F3")
+    latest = testlog.latest(design.design_hash()) if testlog.entries else {}
+    completed = set(latest.keys())
+    missing = sorted(expected - completed)
+
+    if as_json:
+        print(json.dumps({
+            "p0_count": len(p0_items),
+            "p1_count": len(p1_items),
+            "p0_items": p0_items,
+            "weakest_margins": gate_checks_ranked[:10],
+            "missing_cards": missing,
+            "completed_cards": sorted(completed),
+        }, indent=2, sort_keys=True))
+        return
+
+    if p0_items:
+        t = Table(title=f"P0 hotspots — {len(p0_items)} datasheet claims")
+        for col in ("component", "param", "value", "source"):
+            t.add_column(col)
+        for e in p0_items:
+            t.add_row(e["component"], e["param"], e["value"], e["source"])
+        console.print(t)
+    else:
+        console.print("[green]no P0 hotspots — all chain parameters are bench-measured[/green]")
+
+    if p1_items:
+        console.print(f"[yellow]{len(p1_items)} P1 params (vendor data, not own bench)[/yellow]")
+
+    if gate_checks_ranked:
+        console.print()
+        t = Table(title="Weakest margins (closest to limit)")
+        for col in ("gate", "check", "margin", "requirements"):
+            t.add_column(col)
+        for e in gate_checks_ranked[:10]:
+            t.add_row(e["gate"], e["check"], e["margin"], ", ".join(e["reqs"]))
+        console.print(t)
+
+    console.print()
+    if missing:
+        console.print(f"[yellow]missing test cards:[/yellow] {', '.join(missing)}")
+    else:
+        console.print("[green]all test cards completed[/green]")
+
+    if missing:
+        first = missing[0]
+        console.print(f"\n[bold]next:[/bold] bench card {first}")
+    elif p0_items:
+        console.print(
+            "\n[bold]next:[/bold] burn down P0 — run card B1 (df ingest thrust)"
+        )
+    else:
+        console.print("\n[bold]next:[/bold] all audits clear")
+
+
+@app.command()
+def diff(
+    project: Path,
+    other: Path = typer.Argument(..., help="second project or design.json to compare"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Compare two designs: mission, requirements, selections, gates, sizing."""
+    from droneforge.verify.gates import GateReport
+
+    design_a = _load_design(project)
+    if other.is_file() and other.name == "design.json":
+        from droneforge.core.design import Design
+        design_b = Design.model_validate_json(other.read_text())
+    else:
+        design_b = _load_design(other)
+
+    console.print(f"[bold]diff:[/bold] {design_a.project} vs {design_b.project}")
+    console.print(f"  hash A: {design_a.design_hash()[:31]}…")
+    console.print(f"  hash B: {design_b.design_hash()[:31]}…")
+    if design_a.design_hash() == design_b.design_hash():
+        console.print("[green]designs are identical[/green]")
+        return
+
+    console.print()
+    _diff_section("Mission", _mission_diff(design_a, design_b))
+    _diff_section("Requirements", _reqs_diff(design_a, design_b))
+    _diff_section("Selections", _selection_diff(design_a, design_b))
+    _diff_section("Sizing", _sizing_diff(design_a, design_b))
+
+    ga_path = project / "gates.json"
+    gb_path = (other.parent if other.is_file() else other) / "gates.json"
+    if ga_path.exists() and gb_path.exists():
+        ga = GateReport.model_validate_json(ga_path.read_text())
+        gb = GateReport.model_validate_json(gb_path.read_text())
+        _diff_section("Gates", _gates_diff(ga, gb))
+
+
+def _diff_section(title: str, lines: list[str]) -> None:
+    if not lines:
+        return
+    console.print(f"[bold]{title}:[/bold]")
+    for line in lines:
+        console.print(f"  {line}")
+    console.print()
+
+
+def _mission_diff(a, b) -> list[str]:
+    lines = []
+    flat_a = _flatten_mission(a.mission.model_dump(mode="json"))
+    flat_b = _flatten_mission(b.mission.model_dump(mode="json"))
+    for key in sorted(set(flat_a) | set(flat_b)):
+        va, vb = flat_a.get(key), flat_b.get(key)
+        if va != vb:
+            sa = _fmt_val(va)
+            sb = _fmt_val(vb)
+            lines.append(f"{key}: {sa} -> {sb}")
+    return lines
+
+
+def _flatten_mission(d, prefix="") -> dict:
+    out = {}
+    for k, v in d.items():
+        key = f"{prefix}{k}" if not prefix else f"{prefix}.{k}"
+        if isinstance(v, dict) and "magnitude" in v:
+            out[key] = f"{v['magnitude']} {v.get('unit', '')}"
+        elif isinstance(v, dict):
+            out.update(_flatten_mission(v, key))
+        elif isinstance(v, list) and v and isinstance(v[0], dict) and "magnitude" in v[0]:
+            out[key] = ", ".join(f"{x['magnitude']} {x.get('unit', '')}" for x in v)
+        else:
+            out[key] = v
+    return out
+
+
+def _fmt_val(v) -> str:
+    if v is None:
+        return "—"
+    if isinstance(v, list):
+        return str(v)
+    return str(v)
+
+
+def _reqs_diff(a, b) -> list[str]:
+    lines = []
+    ra = {r.id: r for r in a.requirements.requirements}
+    rb = {r.id: r for r in b.requirements.requirements}
+    for rid in sorted(set(ra) | set(rb)):
+        if rid not in ra:
+            lines.append(f"[green]+ {rid} {rb[rid].name}[/green]")
+        elif rid not in rb:
+            lines.append(f"[red]- {rid} {ra[rid].name}[/red]")
+        else:
+            da, db_ = ra[rid].describe(), rb[rid].describe()
+            if da != db_:
+                lines.append(f"{rid}: {da} -> {db_}")
+    return lines
+
+
+def _selection_diff(a, b) -> list[str]:
+    lines = []
+    sa = {s.role: s for s in a.selections}
+    sb = {s.role: s for s in b.selections}
+    for role in sorted(set(sa) | set(sb)):
+        if role not in sa:
+            lines.append(f"[green]+ {role}: {sb[role].component_id}[/green]")
+        elif role not in sb:
+            lines.append(f"[red]- {role}: {sa[role].component_id}[/red]")
+        elif sa[role].component_id != sb[role].component_id:
+            lines.append(f"{role}: {sa[role].component_id} -> {sb[role].component_id}")
+        elif sa[role].qty != sb[role].qty:
+            lines.append(f"{role} qty: {sa[role].qty} -> {sb[role].qty}")
+    return lines
+
+
+def _sizing_diff(a, b) -> list[str]:
+    lines = []
+    fields = [
+        ("MTOW", lambda d: f"{d.sizing.mtow.q.to('kg').magnitude:.2f} kg"),
+        ("n_rotors", lambda d: str(d.sizing.n_rotors)),
+        ("endurance", lambda d: f"{d.sizing.endurance.q.to('min').magnitude:.1f} min"),
+        ("hover power", lambda d: f"{d.sizing.hover_hot_high.electrical_power.q.to('W').magnitude:.0f} W"),
+        ("hover throttle", lambda d: f"{d.sizing.hover_hot_high.throttle:.0%}"),
+        ("cost", lambda d: f"${d.sizing.cost_usd:,.0f}"),
+        ("template", lambda d: f"{d.template} v{d.template_version}"),
+    ]
+    for name, fn in fields:
+        va, vb = fn(a), fn(b)
+        if va != vb:
+            lines.append(f"{name}: {va} -> {vb}")
+    return lines
+
+
+def _gates_diff(a, b) -> list[str]:
+    lines = []
+    ga = {g.id: g for g in a.results}
+    gb = {g.id: g for g in b.results}
+    for gid in sorted(set(ga) | set(gb)):
+        if gid not in ga or gid not in gb:
+            continue
+        g_a, g_b = ga[gid], gb[gid]
+        if g_a.status != g_b.status:
+            lines.append(f"{gid}: {g_a.status} -> {g_b.status}")
+        if g_a.provenance_floor != g_b.provenance_floor:
+            lines.append(f"{gid} floor: {g_a.provenance_floor} -> {g_b.provenance_floor}")
+    return lines
+
+
+req_app = typer.Typer(no_args_is_help=True)
+app.add_typer(req_app, name="requirements", help="Requirement traceability")
+
+
+@req_app.command("report")
+def requirements_report(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Requirements grouped by category with traceability and achieved values."""
+    from droneforge.verify.gates import GateReport
+
+    design = _load_design(project)
+    reqs = design.requirements
+
+    gpath = project / "gates.json"
+    gates = None
+    if gpath.exists():
+        gates = GateReport.model_validate_json(gpath.read_text())
+
+    from droneforge.artifacts.report import _achieved_map
+    achieved = _achieved_map(design, gates) if gates else {}
+
+    req_to_gates: dict[str, list[str]] = {}
+    if gates:
+        for g in gates.results:
+            for rid in g.requirement_ids:
+                req_to_gates.setdefault(rid, []).append(g.id)
+
+    if as_json:
+        out = []
+        for r in reqs.requirements:
+            out.append({
+                "id": r.id, "name": r.name, "category": r.category.value,
+                "status": r.status.value, "op": r.op,
+                "target": r.describe(),
+                "achieved": achieved.get(r.id, ""),
+                "gates": req_to_gates.get(r.id, []),
+                "derived_from": r.derived_from,
+                "rationale": r.rationale,
+            })
+        print(json.dumps(out, indent=2))
+        return
+
+    by_cat = reqs.by_category()
+    for cat in sorted(by_cat, key=lambda c: c.value):
+        cat_reqs = by_cat[cat]
+        t = Table(title=f"{cat.value} ({len(cat_reqs)})")
+        for col in ("ID", "Requirement", "Target", "Achieved", "Gates", "Derived from"):
+            t.add_column(col)
+        for r in cat_reqs:
+            gate_list = ", ".join(req_to_gates.get(r.id, []))
+            t.add_row(
+                r.id, r.name, r.describe(),
+                achieved.get(r.id, "—"),
+                gate_list or "—",
+                ", ".join(r.derived_from) if r.derived_from else "—",
+            )
+        console.print(t)
+        console.print()
+
+    total = len(reqs.requirements)
+    verified = len([r for r in reqs.requirements if r.id in req_to_gates])
+    console.print(
+        f"[bold]{total}[/bold] requirements, "
+        f"[green]{verified}[/green] verified by gates, "
+        f"[yellow]{total - verified}[/yellow] not yet gate-verified"
+    )
+
+
 def main():
     app()
 

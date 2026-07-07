@@ -4,6 +4,8 @@
     {
       "id": "REQ-PAY-001",
       "name": "Payload mass",
+      "category": "payload",
+      "status": "approved",
       "op": "==",
       "value": {
         "magnitude": 2000.0,
@@ -21,6 +23,8 @@
     {
       "id": "REQ-PAY-002",
       "name": "Payload power",
+      "category": "payload",
+      "status": "approved",
       "op": "==",
       "value": {
         "magnitude": 0.0,
@@ -38,6 +42,8 @@
     {
       "id": "REQ-PAY-003",
       "name": "Towed carriage standoff",
+      "category": "payload",
+      "status": "approved",
       "op": ">=",
       "value": {
         "magnitude": 4.0,
@@ -55,6 +61,8 @@
     {
       "id": "REQ-PRF-001",
       "name": "Mission endurance",
+      "category": "performance",
+      "status": "approved",
       "op": ">=",
       "value": {
         "magnitude": 20.0,
@@ -72,6 +80,8 @@
     {
       "id": "REQ-PRF-002",
       "name": "Survey speed",
+      "category": "performance",
+      "status": "approved",
       "op": ">=",
       "value": {
         "magnitude": 4.0,
@@ -89,6 +99,8 @@
     {
       "id": "REQ-PRF-003",
       "name": "Line-km per flight (informative)",
+      "category": "performance",
+      "status": "approved",
       "op": "info",
       "value": {
         "magnitude": 4.8,
@@ -107,6 +119,8 @@
     {
       "id": "REQ-ENV-001",
       "name": "Wind, sustained",
+      "category": "environment",
+      "status": "approved",
       "op": ">=",
       "value": {
         "magnitude": 10.0,
@@ -124,6 +138,8 @@
     {
       "id": "REQ-ENV-002",
       "name": "Gusts",
+      "category": "environment",
+      "status": "approved",
       "op": ">=",
       "value": {
         "magnitude": 14.0,
@@ -141,6 +157,8 @@
     {
       "id": "REQ-ENV-003",
       "name": "Ambient temperature range",
+      "category": "environment",
+      "status": "approved",
       "op": "range",
       "value": {
         "magnitude": -15.0,
@@ -163,6 +181,8 @@
     {
       "id": "REQ-ENV-004",
       "name": "Design air density (hot & high)",
+      "category": "environment",
+      "status": "approved",
       "op": "==",
       "value": {
         "magnitude": 0.6526293533216017,
@@ -181,6 +201,8 @@
     {
       "id": "REQ-PWR-001",
       "name": "Hover throttle (thrust fraction)",
+      "category": "power",
+      "status": "approved",
       "op": "<=",
       "value": 0.5,
       "value_hi": null,
@@ -193,6 +215,8 @@
     {
       "id": "REQ-PWR-002",
       "name": "Thrust ratio per rotor",
+      "category": "power",
+      "status": "approved",
       "op": ">=",
       "value": 2.0,
       "value_hi": null,
@@ -205,6 +229,8 @@
     {
       "id": "REQ-PWR-003",
       "name": "Energy reserve fraction",
+      "category": "power",
+      "status": "approved",
       "op": ">=",
       "value": 0.2,
       "value_hi": null,
@@ -217,6 +243,8 @@
     {
       "id": "REQ-PWR-004",
       "name": "Fixed time reserve",
+      "category": "power",
+      "status": "approved",
       "op": ">=",
       "value": {
         "magnitude": 2.0,
@@ -234,6 +262,8 @@
     {
       "id": "REQ-PWR-005",
       "name": "Usable depth of discharge",
+      "category": "power",
+      "status": "approved",
       "op": "<=",
       "value": 0.8,
       "value_hi": null,
@@ -246,6 +276,8 @@
     {
       "id": "REQ-PWR-006",
       "name": "Survey power factor",
+      "category": "power",
+      "status": "approved",
       "op": "==",
       "value": 1.15,
       "value_hi": null,
@@ -258,6 +290,8 @@
     {
       "id": "REQ-PWR-007",
       "name": "Motor-out thrust fraction (n>=6)",
+      "category": "power",
+      "status": "approved",
       "op": "<=",
       "value": 0.85,
       "value_hi": null,
@@ -268,6 +302,8 @@
     {
       "id": "REQ-PWR-008",
       "name": "Pack C-rate margin",
+      "category": "power",
+      "status": "approved",
       "op": ">=",
       "value": 3.0,
       "value_hi": null,
@@ -278,6 +314,8 @@
     {
       "id": "REQ-PWR-009",
       "name": "Rotor tip speed",
+      "category": "power",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 150.0,
@@ -293,6 +331,8 @@
     {
       "id": "REQ-MAS-001",
       "name": "MTOW cap",
+      "category": "mass",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 15.0,
@@ -310,6 +350,8 @@
     {
       "id": "REQ-MAS-002",
       "name": "Mass ledger closure",
+      "category": "mass",
+      "status": "approved",
       "op": "<=",
       "value": 0.02,
       "value_hi": null,
@@ -320,6 +362,8 @@
     {
       "id": "REQ-MAS-003",
       "name": "CG offset from hub center",
+      "category": "mass",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 5.0,
@@ -335,6 +379,8 @@
     {
       "id": "REQ-STR-001",
       "name": "Mode exclusion band",
+      "category": "structure",
+      "status": "approved",
       "op": "==",
       "value": 0.15,
       "value_hi": null,
@@ -345,6 +391,8 @@
     {
       "id": "REQ-STR-002",
       "name": "Structural safety factors",
+      "category": "structure",
+      "status": "approved",
       "op": "info",
       "value": "limit x1.5 = ultimate; no yield at limit",
       "value_hi": null,
@@ -355,6 +403,8 @@
     {
       "id": "REQ-ELC-001",
       "name": "ESC current rating factor",
+      "category": "electrical",
+      "status": "approved",
       "op": ">=",
       "value": 1.3,
       "value_hi": null,
@@ -365,6 +415,8 @@
     {
       "id": "REQ-ELC-002",
       "name": "Harness voltage drop",
+      "category": "electrical",
+      "status": "approved",
       "op": "<=",
       "value": 0.02,
       "value_hi": null,
@@ -375,6 +427,8 @@
     {
       "id": "REQ-ELC-003",
       "name": "Wire temperature rise",
+      "category": "electrical",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 30.0,
@@ -390,6 +444,8 @@
     {
       "id": "REQ-ELC-004",
       "name": "Battery sag floor",
+      "category": "electrical",
+      "status": "approved",
       "op": ">=",
       "value": {
         "magnitude": 0.0,
@@ -405,6 +461,8 @@
     {
       "id": "REQ-THM-001",
       "name": "Hot-day steady temps",
+      "category": "thermal",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 35.0,
@@ -422,6 +480,8 @@
     {
       "id": "REQ-MAG-001",
       "name": "Platform magnetic noise at sensor",
+      "category": "magnetics",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 0.5,
@@ -439,6 +499,8 @@
     {
       "id": "REQ-MAG-002",
       "name": "Powertrain allocation",
+      "category": "magnetics",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 0.35,
@@ -456,6 +518,8 @@
     {
       "id": "REQ-TRN-001",
       "name": "Transport",
+      "category": "transport",
+      "status": "approved",
       "op": "<=",
       "value": {
         "magnitude": 46.0,
@@ -473,6 +537,8 @@
     {
       "id": "REQ-SIM-001",
       "name": "SITL virtual flight",
+      "category": "assurance",
+      "status": "approved",
       "op": "==",
       "value": true,
       "value_hi": null,
