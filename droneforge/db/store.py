@@ -47,6 +47,8 @@ class ComponentDB:
         self.path = Path(path)
         self.conn = sqlite3.connect(self.path)
         self.conn.executescript(_SCHEMA)
+        # parse cache for all(): search calls it per candidate (L3 hot path)
+        self._all_cache: dict[tuple, list] = {}
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -82,6 +84,10 @@ class ComponentDB:
         return self.conn.execute("SELECT COUNT(*) FROM components").fetchone()[0]
 
     def all(self, kind: str | None = None, include_obsolete: bool = False) -> list:
+        key = (kind, include_obsolete)
+        cached = self._all_cache.get(key)
+        if cached is not None:
+            return list(cached)
         q = "SELECT body FROM components"
         clauses, args = [], []
         if kind is not None:
@@ -92,10 +98,12 @@ class ComponentDB:
         if clauses:
             q += " WHERE " + " AND ".join(clauses)
         q += " ORDER BY id"
-        return [
+        out = [
             parse_component(json.loads(row[0]))
             for row in self.conn.execute(q, args).fetchall()
         ]
+        self._all_cache[key] = out
+        return list(out)
 
     def get(self, component_id: str):
         row = self.conn.execute(
@@ -114,6 +122,7 @@ class ComponentDB:
     # -- writes --------------------------------------------------------------
 
     def upsert(self, component) -> None:
+        self._all_cache.clear()
         body = component.model_dump_json()
         self.conn.execute(
             "INSERT OR REPLACE INTO components(id, kind, mpn, manufacturer, status, body)"

@@ -301,6 +301,17 @@ def _size_candidate(
             max_current=motor.max_current.q, max_power=motor.max_power.q,
         ).magnitude
 
+    # cheap pre-check: a string that cannot lift its share never reaches the
+    # (comparatively expensive) template sizing
+    tmax_pre = t_max_n(rho_design)
+    if mtow * G0 / n >= tmax_pre:
+        reasons.append(
+            f"hover thrust {mtow * G0 / n:.1f} N/rotor exceeds max thrust "
+            f"{tmax_pre:.1f} N (pre-size)"
+        )
+        cand.mtow_kg = mtow
+        return cand
+
     # --- solve, then refine frame mass once via the template ------------------
     try:
         for _refine in range(2):

@@ -5,14 +5,16 @@ Requires (a) an `arducopter` SITL binary on PATH (build via ardupilot's
 (pymavlink). Absent either, the gate reports SKIP with instructions — it
 never silently passes.
 
-The virtual flight: boot SITL with the generated parameter file, arm in
-GUIDED, take off to 10 m, hold 20 s, RTL, confirm disarm. Wind and failsafe
-injection scripts extend this harness in M3.
+The virtual flight: boot SITL with the generated parameter file — home at
+the mission's altitude_max so the density case the vehicle was sized for is
+the one it flies — arm in GUIDED, take off to 10 m, hold 20 s, RTL, confirm
+disarm. Wind and failsafe injection scripts extend this harness in M3.
 """
 
 from __future__ import annotations
 
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -24,6 +26,20 @@ SITL_BINARY = "arducopter"
 FLIGHT_ALT_M = 10.0
 HOVER_HOLD_S = 20.0
 TIMEOUT_S = 180.0
+BASE_PORT = 5760  # +10 per SITL instance (-I), the ArduPilot convention
+
+
+def _free_instance() -> tuple[int, int]:
+    """First SITL instance whose TCP port is free (parallel runs, stale sims)."""
+    for inst in range(10):
+        port = BASE_PORT + 10 * inst
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return inst, port
+    raise RuntimeError("no free SITL port in 5760..5850")
 
 
 def sitl_available() -> tuple[bool, str]:
@@ -60,17 +76,23 @@ def run_virtual_flight(design: Design, db) -> tuple[str, list[str], list[str]]:
         frame = "hexa" if design.sizing.n_rotors == 6 else (
             "octa" if design.sizing.n_rotors == 8 else "quad"
         )
+        home_alt = design.mission.environment.altitude_max.q.to("m").magnitude
+        instance, port = _free_instance()
         proc = subprocess.Popen(
             [
                 SITL_BINARY, "--model", frame, "--defaults", str(pfile),
-                "--home", "47.0,8.0,500,0", "--speedup", "4",
+                "--home", f"47.0,8.0,{home_alt:.0f},0", "--speedup", "4",
+                "-I", str(instance),
             ],
             cwd=td, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         try:
-            conn = mavutil.mavlink_connection("tcp:127.0.0.1:5760", timeout=30)
+            conn = mavutil.mavlink_connection(f"tcp:127.0.0.1:{port}", timeout=30)
             conn.wait_heartbeat(timeout=60)
-            margins.append("SITL booted with generated parameters")
+            margins.append(
+                f"SITL booted with generated parameters "
+                f"(home at {home_alt:.0f} m — the design density case)"
+            )
 
             def set_mode(mode: str):
                 conn.set_mode_apm(conn.mode_mapping()[mode])

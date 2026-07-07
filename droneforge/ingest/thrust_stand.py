@@ -155,20 +155,28 @@ def _correlate_b1(
         target = float(pred["thrust_gf"])
         tag = f"@{frac:.0%}"
         if frac >= 0.999:
-            # full throttle is whatever the string tops out at — always correlate
+            # full throttle is whatever the string tops out at: max thrust IS
+            # the measurand, so every axis is compared absolutely
             slk, raw = max(sl, key=lambda t: t[0]["thrust_gf"])
+            out.append(_row(f"thrust {tag} (gf)", target,
+                            slk["thrust_gf"], band_tp))
+            scale = 1.0
         else:
+            # partial points: the operator aimed near the target; judge the
+            # model AT the matched thrust (rpm ∝ √T, P ∝ T^1.5 on the prop
+            # map), not how precisely they aimed
             slk, raw = min(sl, key=lambda t: abs(t[0]["thrust_gf"] - target))
             if abs(slk["thrust_gf"] - target) > MATCH_BAND * target:
                 notes.append(f"no measured point near the {tag} target "
                              f"({target:.0f} gf) — sweep did not cover it")
                 continue
-        out.append(_row(f"thrust {tag} (gf)", target, slk["thrust_gf"], band_tp))
+            scale = slk["thrust_gf"] / target
         if "rpm" in slk and pred.get("rpm"):
-            out.append(_row(f"rpm {tag}", float(pred["rpm"]), slk["rpm"], band_n))
+            out.append(_row(f"rpm {tag}", float(pred["rpm"]) * scale**0.5,
+                            slk["rpm"], band_n))
         if "power_w" in slk and pred.get("electrical_power_w"):
             out.append(_row(f"elec power {tag} (W)",
-                            float(pred["electrical_power_w"]),
+                            float(pred["electrical_power_w"]) * scale**1.5,
                             slk["power_w"], band_tp))
         if frac >= 0.999 and "current_a" in raw and pred.get("motor_current_a"):
             # bus ≈ motor current only at duty ≈ 1; partial points are bus-side
@@ -192,7 +200,9 @@ def _correlate_b3(rows: list[dict], rho: float, b3: dict) -> list[CorrelationRow
     if abs(best["rpm"] - target_rpm) > B3_MATCH_BAND * target_rpm:
         return []
     band = float(b3["tolerances"].get("power_pct", 5))
-    return [_row("B3 hover power (W)", float(pred["electrical_power_w"]),
+    scale = (best["rpm"] / target_rpm) ** 3  # P ∝ n³ at the matched point
+    return [_row("B3 hover power (W)",
+                 float(pred["electrical_power_w"]) * scale,
                  best["power_w"], band)]
 
 

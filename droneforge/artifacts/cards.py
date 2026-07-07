@@ -95,6 +95,11 @@ def make_cards(design: Design, db, gates=None) -> list[dict]:
         "tolerances": {"v_per_cell_mv": 30},
         "pass": f"pulse voltage within ±30 mV/cell x {cells} cells of the ECM",
     })
+    # per-string ESC-input power: what the stand's supply meter reads — the
+    # vehicle total also carries aux, which a bench string does not
+    esc_eff = db.get(design.selection("esc").component_id).efficiency
+    p_string = (s.hover.motor_voltage.q.to("V").magnitude
+                * s.hover.motor_current.q.to("A").magnitude / esc_eff)
     cards.append({
         "id": "B3", "title": "Hover-point string power", "rig": "thrust_stand",
         "applies_to": design.selection("motor").component_id,
@@ -104,8 +109,7 @@ def make_cards(design: Design, db, gates=None) -> list[dict]:
         ],
         "predictions": [{
             "motor_current_a": round(s.hover.motor_current.q.to("A").magnitude, 2),
-            "electrical_power_w": round(
-                s.hover.electrical_power.q.to("W").magnitude / s.n_rotors, 1),
+            "electrical_power_w": round(p_string, 1),
             "rpm": round(s.hover.rotor_speed.q.to("rpm").magnitude, 0),
         }],
         "tolerances": {"power_pct": 5, "current_pct": 10},
@@ -122,7 +126,13 @@ def make_cards(design: Design, db, gates=None) -> list[dict]:
             "hover_power_w": round(s.hover.electrical_power.q.to("W").magnitude, 0),
             "hover_bus_current_a": round(s.hover.bus_current.q.to("A").magnitude, 1),
             "hover_duty": round(s.hover.throttle, 3),
-            "endurance_min_design_density": round(s.endurance.q.to("min").magnitude, 1),
+            # gross hover endurance — what hover-to-BATT_LOW measures; the
+            # mission (survey-factored, reserve-subtracted) endurance in the
+            # design report is a different, shorter number
+            "endurance_min_design_density": round(
+                s.usable_energy.q.to("W*hr").magnitude
+                / s.hover_hot_high.electrical_power.q.to("W").magnitude * 60.0,
+                1),
         }],
         "tolerances": {"energy_pct": 8},
         "pass": "endurance and mean power within ±8% -> virtual-flight model correlated",

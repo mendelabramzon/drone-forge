@@ -15,7 +15,7 @@ from rich.table import Table
 
 from droneforge import GENERATOR, __version__
 
-app = typer.Typer(add_completion=False, no_args_is_help=True, rich_markup_mode=None)
+app = typer.Typer(no_args_is_help=True, rich_markup_mode=None)
 db_app = typer.Typer(no_args_is_help=True)
 ingest_app = typer.Typer(no_args_is_help=True)
 test_app = typer.Typer(no_args_is_help=True)
@@ -23,6 +23,44 @@ app.add_typer(db_app, name="db", help="Component database")
 app.add_typer(ingest_app, name="ingest", help="Test-loop ingestion (L8)")
 app.add_typer(test_app, name="test", help="Test campaign: record results, view the ledger")
 console = Console()
+
+
+def _version(value: bool):
+    if value:
+        console.print(f"droneforge {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _root(
+    version: bool = typer.Option(
+        None, "--version", callback=_version, is_eager=True,
+        help="print the version and exit",
+    ),
+):
+    """DRONEFORGE — a drone design compiler: mission in, buildable project out."""
+
+
+def _fail(msg: str):
+    console.print(f"[red]{msg}[/red]")
+    raise typer.Exit(2)
+
+
+def _load_mission(project: Path):
+    import yaml as _yaml
+    from pydantic import ValidationError
+
+    from droneforge.core.mission import MissionSpec
+
+    mpath = project / "mission.yaml"
+    if not mpath.exists():
+        _fail(f"no mission.yaml in {project} — `df new {project}` writes a skeleton")
+    try:
+        return MissionSpec.from_yaml(mpath)
+    except _yaml.YAMLError as e:
+        _fail(f"{mpath} is not valid YAML: {e}")
+    except ValidationError as e:
+        _fail(f"{mpath} failed validation:\n{e}")
 
 
 def _db_path(override: str | None = None) -> Path:
@@ -79,7 +117,11 @@ preferences:
 @app.command()
 def new(directory: Path):
     """Create a project directory with a mission.yaml skeleton."""
-    directory.mkdir(parents=True, exist_ok=False)
+    try:
+        directory.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        _fail(f"{directory} already exists — pick a new directory "
+              "(or edit its mission.yaml directly)")
     (directory / "mission.yaml").write_text(MISSION_TEMPLATE)
     console.print(f"[green]created[/green] {directory}/mission.yaml — edit it, then `df compile {directory}`")
 
@@ -117,58 +159,73 @@ def compile(  # noqa: A001
         False, "--keep-selections",
         help="pin the previous design's hardware through the search",
     ),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
     db: str = typer.Option(None, "--db", help="component DB path (default ./droneforge.db)"),
 ):
     """mission.yaml -> requirements -> search -> sized design (+ lock)."""
+    from collections import Counter
+
     from droneforge.compiler import compile_requirements
     from droneforge.core.hashing import content_hash, file_hash
     from droneforge.core.design import DesignLock
-    from droneforge.core.mission import MissionSpec
     from droneforge.electrical import synthesize_harness
     from droneforge.search import run_search
     from droneforge.search.build import build_design
 
+    quiet = as_json
     cdb = _open_db(db)
     prev = _previous_design(project)
     if keep_selections:
         if prev is None:
-            console.print("[red]--keep-selections needs an existing design.json[/red]")
-            raise typer.Exit(2)
+            _fail("--keep-selections needs an existing design.json")
         if pick is not None:
-            console.print("[red]--keep-selections and --pick are exclusive[/red]")
-            raise typer.Exit(2)
+            _fail("--keep-selections and --pick are exclusive")
         pick = _candidate_key(prev)
-        console.print(f"pinned candidate: [bold]{pick}[/bold]")
-    mission = MissionSpec.from_yaml(project / "mission.yaml")
+        if not quiet:
+            console.print(f"pinned candidate: [bold]{pick}[/bold]")
+    mission = _load_mission(project)
     reqs = compile_requirements(mission)
     (project / "requirements.json").write_text(reqs.model_dump_json(indent=2) + "\n")
-    console.print(f"requirements: [bold]{len(reqs.requirements)}[/bold] compiled")
+    if not quiet:
+        console.print(f"requirements: [bold]{len(reqs.requirements)}[/bold] compiled")
 
-    res = run_search(cdb, mission, reqs, pick=pick)
+    try:
+        if quiet:
+            res = run_search(cdb, mission, reqs, pick=pick)
+        else:
+            with console.status("[bold]enumerating and sizing candidates…[/bold]"):
+                res = run_search(cdb, mission, reqs, pick=pick)
+    except KeyError as e:
+        _fail(f"{e.args[0]} — `df compile {project}` (no --pick) lists the keys")
     feasible = [c for c in res.candidates if c.feasible]
     (project / "candidates.json").write_text(
         json.dumps([asdict(c) for c in res.candidates], indent=2, sort_keys=True) + "\n"
     )
 
-    t = Table(title=f"Pareto set — {len(res.candidates)} combos, {len(feasible)} feasible")
-    for col in ("", "candidate", "MTOW", "endur", "hover thr", "P hover", "f1", "cost"):
-        t.add_column(col)
-    for c in res.pareto[:10]:
-        star = "→" if res.detail and c.key() == res.detail.candidate.key() else ""
-        t.add_row(
-            star, c.key(), f"{c.mtow_kg:.2f} kg", f"{c.endurance_min:.1f} min",
-            f"{c.hover_throttle:.0%}", f"{c.hover_power_w:.0f} W",
-            f"{c.boom_f1_hz:.0f} Hz", f"${c.cost_usd:,.0f}",
-        )
-    console.print(t)
+    if not quiet:
+        t = Table(title=f"Pareto set — {len(res.candidates)} combos, {len(feasible)} feasible")
+        for col in ("", "candidate", "MTOW", "endur", "hover thr", "P hover", "f1", "cost"):
+            t.add_column(col)
+        for c in res.pareto[:10]:
+            star = "→" if res.detail and c.key() == res.detail.candidate.key() else ""
+            t.add_row(
+                star, c.key(), f"{c.mtow_kg:.2f} kg", f"{c.endurance_min:.1f} min",
+                f"{c.hover_throttle:.0%}", f"{c.hover_power_w:.0f} W",
+                f"{c.boom_f1_hz:.0f} Hz", f"${c.cost_usd:,.0f}",
+            )
+        console.print(t)
 
     if res.detail is None:
-        console.print("[red]no feasible candidate[/red] — top blockers:")
-        from collections import Counter
-
         blockers = Counter(r for c in res.candidates for r in c.fail_reasons)
-        for reason, n in blockers.most_common(8):
-            console.print(f"  [yellow]{n:3d}x[/yellow] {reason}")
+        if as_json:
+            print(json.dumps({
+                "feasible": 0, "combos": len(res.candidates),
+                "blockers": dict(blockers.most_common(8)),
+            }, indent=2, sort_keys=True))
+        else:
+            console.print("[red]no feasible candidate[/red] — top blockers:")
+            for reason, n in blockers.most_common(8):
+                console.print(f"  [yellow]{n:3d}x[/yellow] {reason}")
         raise typer.Exit(3)
 
     design = build_design(project.name, mission, reqs, res.detail, cdb, cdb.snapshot_hash())
@@ -182,7 +239,7 @@ def compile(  # noqa: A001
             for s in prev.selections
             if s.component_id not in new_ids and cdb.measurements(s.component_id)
         ]
-        if orphaned:
+        if orphaned and not quiet:
             console.print(
                 "[yellow]re-selection drops bench-measured hardware:[/yellow]"
             )
@@ -203,10 +260,20 @@ def compile(  # noqa: A001
         created_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
     )
     (project / "design.lock").write_text(lock.model_dump_json(indent=2) + "\n")
-    console.print(
-        f"[green]compiled[/green] {res.detail.candidate.key()}\n"
-        f"  design {lock.design_hash[:31]}…  ->  design.json + design.lock"
-    )
+    if as_json:
+        print(json.dumps({
+            "design_hash": lock.design_hash,
+            "candidate": res.detail.candidate.key(),
+            "combos": len(res.candidates), "feasible": len(feasible),
+            "mtow_kg": round(res.detail.candidate.mtow_kg, 3),
+            "endurance_min": round(res.detail.candidate.endurance_min, 1),
+            "cost_usd": round(res.detail.candidate.cost_usd, 0),
+        }, indent=2, sort_keys=True))
+    else:
+        console.print(
+            f"[green]compiled[/green] {res.detail.candidate.key()}\n"
+            f"  design {lock.design_hash[:31]}…  ->  design.json + design.lock"
+        )
 
 
 def _warn_db_drift(project: Path, cdb) -> bool:
@@ -247,29 +314,50 @@ def _print_gate_table(design, report, previous=None) -> None:
     console.print(t)
 
 
-@app.command()
-def gate(project: Path, db: str = typer.Option(None, "--db")):
-    """Run verification gates G1-G8 against the compiled design."""
+def _run_gates_streaming(design, cdb, quiet: bool):
     from droneforge.verify import run_gates
 
+    if quiet:
+        return run_gates(design, cdb)
+    colors = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}
+    with console.status("[bold]running gates (G8 boots SITL when installed)…[/bold]"):
+        def stream(g):
+            console.print(
+                f"  {g.id} {g.name}: [{colors[g.status]}]{g.status}[/{colors[g.status]}]"
+            )
+        return run_gates(design, cdb, on_result=stream)
+
+
+@app.command()
+def gate(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Run verification gates G1-G8 against the compiled design."""
     cdb = _open_db(db)
     design = _load_design(project)
-    _warn_db_drift(project, cdb)
-    report = run_gates(design, cdb)
+    if not as_json:
+        _warn_db_drift(project, cdb)
+    report = _run_gates_streaming(design, cdb, quiet=as_json)
     (project / "gates.json").write_text(report.model_dump_json(indent=2) + "\n")
 
-    _print_gate_table(design, report)
+    if as_json:
+        print(report.model_dump_json(indent=2))
+    else:
+        _print_gate_table(design, report)
     if not report.ok:
-        console.print("[red]FAIL — deltas above go back to search (L3); artifacts are blocked[/red]")
+        if not as_json:
+            console.print("[red]FAIL — deltas above go back to search (L3); artifacts are blocked[/red]")
         raise typer.Exit(4)
-    if report.skipped:
+    if report.skipped and not as_json:
         console.print("[yellow]note: skipped gates above (SITL not installed?)[/yellow]")
 
 
 @app.command()
 def regate(project: Path, db: str = typer.Option(None, "--db")):
     """Re-run gates on the live DB (post-bench) without re-running search."""
-    from droneforge.verify import GateReport, run_gates
+    from droneforge.verify import GateReport
 
     cdb = _open_db(db)
     design = _load_design(project)
@@ -279,7 +367,7 @@ def regate(project: Path, db: str = typer.Option(None, "--db")):
         if gpath.exists() else None
     )
     _warn_db_drift(project, cdb)
-    report = run_gates(design, cdb)
+    report = _run_gates_streaming(design, cdb, quiet=False)
     gpath.write_text(report.model_dump_json(indent=2) + "\n")
 
     _print_gate_table(design, report, previous=previous)
@@ -380,11 +468,16 @@ def ingest_thrust(
         cpath = project / "out" / "test_cards" / "cards.json"
         if cpath.exists():
             cards = json.loads(cpath.read_text())
-    result = ingest_thrust_csv(
-        cdb, component, csv_file, prop, design_hash, cards,
-        prop_component_id=prop_id, esc_efficiency=esc_eff,
-        project=project, operator=operator,
-    )
+    try:
+        result = ingest_thrust_csv(
+            cdb, component, csv_file, prop, design_hash, cards,
+            prop_component_id=prop_id, esc_efficiency=esc_eff,
+            project=project, operator=operator,
+        )
+    except FileNotFoundError:
+        _fail(f"{csv_file}: no such file")
+    except (KeyError, TypeError, ValueError) as e:
+        _fail(str(e))
     console.print(
         f"[green]ingested[/green] {result.n_rows} rows; max thrust "
         f"{result.max_thrust_gf:.0f} gf (rho {result.rho:.3f} kg/m^3)"
@@ -436,12 +529,16 @@ def ingest_battery(
         if cpath.exists():
             cards = json.loads(cpath.read_text())
     if component is None:
-        console.print("[red]--component required when no --project is given[/red]")
-        raise typer.Exit(2)
-    result = ingest_battery_csv(
-        cdb, component, csv_file, design_hash, cards,
-        series=series, project=project, operator=operator,
-    )
+        _fail("--component required when no --project is given")
+    try:
+        result = ingest_battery_csv(
+            cdb, component, csv_file, design_hash, cards,
+            series=series, project=project, operator=operator,
+        )
+    except FileNotFoundError:
+        _fail(f"{csv_file}: no such file")
+    except (KeyError, TypeError, ValueError) as e:
+        _fail(str(e))
     console.print(
         f"[green]ingested[/green] {result.n_rows} rows; "
         f"R0 {result.r0_mohm_pack:.1f} mohm/pack"

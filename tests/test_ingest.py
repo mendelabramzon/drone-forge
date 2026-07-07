@@ -162,8 +162,9 @@ def test_full_sweep_correlation_and_testlog(fresh_db, tmp_path):
         project=proj, operator="iv",
     )
     assert res.all_within_band, [r for r in res.correlation if not r.ok]
-    # 4 thrust + 4 rpm + 4 power + current-at-max
-    assert len(res.correlation) == 13
+    # 3 partials x (rpm + power at matched thrust) + full (thrust, rpm,
+    # power, current-at-max)
+    assert len(res.correlation) == 10
     assert res.correlation_b3 and res.correlation_b3[0].ok
     log = TestLog.load(proj)
     latest = log.latest("sha256:x")

@@ -124,7 +124,9 @@ def collect_status(project: Path, db) -> dict:
         else:
             stage("gates", "missing", "not gated")
             first_next(f"df gate {project}")
-        if st.get("db_drift") and gates is not None:
+        # margins computed against an older DB (bench upgrades since) -> regate
+        if (gates is not None and gates.db_snapshot
+                and gates.db_snapshot != db.snapshot_hash()):
             first_next(f"df regate {project}")
 
     # -- artifacts -----------------------------------------------------------

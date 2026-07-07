@@ -39,6 +39,7 @@ class GateReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
     design_hash: str
     generator: str
+    db_snapshot: str = ""  # the DB these margins were computed against
     results: list[GateResult]
 
     @property
@@ -526,18 +527,25 @@ def g8_sitl(design: Design, db) -> GateResult:
     )
 
 
-def run_gates(design: Design, db) -> GateReport:
-    results = [
-        g1_mass_cg(design),
-        g2_power_endurance(design, db),
-        g3_thermal(design, db),
-        g4_frequency(design, db),
-        g5_electrical(design, db),
-        g6_harness_magnetics(design, db),
-        g7_dfm(design, db),
-        g8_sitl(design, db),
-    ]
+def run_gates(design: Design, db, on_result=None) -> GateReport:
+    """Run G1-G8 in order; `on_result(GateResult)` streams each as it lands."""
+    runners = (
+        lambda: g1_mass_cg(design),
+        lambda: g2_power_endurance(design, db),
+        lambda: g3_thermal(design, db),
+        lambda: g4_frequency(design, db),
+        lambda: g5_electrical(design, db),
+        lambda: g6_harness_magnetics(design, db),
+        lambda: g7_dfm(design, db),
+        lambda: g8_sitl(design, db),
+    )
+    results = []
+    for run in runners:
+        r = run()
+        results.append(r)
+        if on_result is not None:
+            on_result(r)
     return GateReport(
         design_hash=design.design_hash(), generator=design.generator,
-        results=results,
+        db_snapshot=db.snapshot_hash(), results=results,
     )
