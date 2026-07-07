@@ -1752,6 +1752,43 @@ def rejected(
         console.print("\n[dim]no near-misses (all failures have multiple blockers)[/dim]")
 
 
+@app.command()
+def charts(
+    project: Path,
+    policy: str = typer.Option("max_endurance", "--policy"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Generate trade study SVG charts (Pareto, sensitivity, scenarios)."""
+    from droneforge.artifacts.charts import build_trade_charts
+    from droneforge.compiler import compile_requirements
+    from droneforge.search import run_search
+    from droneforge.search.scenarios import run_scenarios
+    from droneforge.search.sensitivity import run_sensitivity
+
+    cdb = _open_db(db)
+    mission = _load_mission(project)
+    reqs = compile_requirements(mission)
+
+    with console.status("[bold]running search…[/bold]"):
+        res = run_search(cdb, mission, reqs, policy=policy)
+    if res.detail is None:
+        _fail("no feasible candidate — run df compile first to debug")
+
+    design = _load_design(project)
+
+    with console.status("[bold]running sensitivity analysis…[/bold]"):
+        sr = run_sensitivity(res.detail, mission, reqs, cdb)
+
+    with console.status("[bold]running scenarios…[/bold]"):
+        scenarios = run_scenarios(cdb, mission, policy=policy)
+
+    out = project / "out"
+    files = build_trade_charts(res, sr, scenarios, design, out)
+    console.print(f"[green]{len(files)} charts[/green] -> {out}/report/charts/")
+    for f in files:
+        console.print(f"  {f.relative_to(project)}")
+
+
 def main():
     app()
 

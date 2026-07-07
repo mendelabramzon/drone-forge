@@ -65,7 +65,9 @@ def _measured_section(design: Design, testlog) -> str:
 
 
 def build_report(design: Design, db, gates: GateReport, out_dir: Path,
-                 created_utc: str, testlog=None, waivers=None) -> list[Path]:
+                 created_utc: str, testlog=None, waivers=None,
+                 search_result=None, sensitivity=None,
+                 scenarios=None) -> list[Path]:
     s = design.sizing
     achieved = _achieved_map(design, gates)
 
@@ -176,6 +178,43 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
                 margin_cls.append("")
     margin_rows.sort(key=lambda r: r[4])
 
+    trade_section = ""
+    if search_result or sensitivity or scenarios:
+        from droneforge.artifacts.charts import (
+            mass_donut_svg,
+            pareto_scatter_svg,
+            scenario_bars_svg,
+            sensitivity_tornado_svg,
+        )
+
+        trade_section = "<h2>Trade study charts</h2>"
+        if search_result:
+            trade_section += (
+                "<h3>Pareto front — endurance vs mass</h3>"
+                + pareto_scatter_svg(search_result, "mtow_kg", "endurance_min",
+                                     "MTOW (kg)", "Endurance (min)")
+                + "<h3>Pareto front — endurance vs cost</h3>"
+                + pareto_scatter_svg(search_result, "cost_usd", "endurance_min",
+                                     "System cost ($)", "Endurance (min)")
+            )
+        trade_section += (
+            "<h3>Mass budget</h3>"
+            + mass_donut_svg(design)
+        )
+        if sensitivity:
+            trade_section += (
+                "<h3>Sensitivity — endurance</h3>"
+                + sensitivity_tornado_svg(sensitivity)
+                + "<h3>Sensitivity — hover throttle</h3>"
+                + sensitivity_tornado_svg(sensitivity, metric="hover_throttle",
+                                          metric_label="Hover throttle (fraction)")
+            )
+        if scenarios:
+            trade_section += (
+                "<h3>Scenario comparison — endurance</h3>"
+                + scenario_bars_svg(scenarios)
+            )
+
     body = (
         "<h2>Vehicle</h2>"
         + table(["", ""], [
@@ -207,6 +246,7 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         "should be priorities for bench validation.</p>"
         + table(["Gate", "Check", "Measured", "Limit", "Margin", "Requirement"],
                 margin_rows, margin_cls)
+        + trade_section
         + waiver_section
         + coverage_section
         + "<h2>Mass budget</h2>" + table(["Category", "Mass", "Share"], mass_rows)

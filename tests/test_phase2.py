@@ -217,3 +217,20 @@ def test_expanded_seed_coverage(tmp_path):
 
     props = db.all("prop")
     assert len(props) == 9
+
+
+def test_asian_market_metadata_on_seed_parts(tmp_path):
+    db = ComponentDB.open_or_seed(tmp_path / "meta.db")
+    for cid in (
+        "motor.tmotor.u8ii-kv100",
+        "motor.tmotor.mn4006-kv380",
+        "battery.tattu.12s-22000-25c",
+        "esc.hobbywing.xrotor-40a",
+        "fc.holybro.pixhawk6x",
+        "sensor.holybro.h-rtk-f9p",
+    ):
+        comp = db.get(cid)
+        assert comp.vendor
+        assert comp.region
+        assert comp.datasheet_uri.startswith("https://")
+        assert comp.attachments

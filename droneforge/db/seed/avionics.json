@@ -2,6 +2,9 @@
   {
     "kind": "fc", "id": "fc.cubepilot.cube-orange-plus", "mpn": "Cube Orange+ standard set", "manufacturer": "CubePilot",
     "cost_usd": 480.0, "mass": "100 g", "power_draw": "5 W",
+    "vendor": "CubePilot / authorized dealers", "region": "HK/CN ecosystem", "datasheet_uri": "https://docs.cubepilot.org/",
+    "attachments": [{"kind": "datasheet", "uri": "https://docs.cubepilot.org/", "description": "CubePilot documentation hub recorded 2026-07-07; specific dealer price varies by kit.", "added_utc": "2026-07-07T00:00:00Z"}],
+    "vehicle_classes": ["industrial", "survey", "ardupilot"],
     "imu_count": 3, "pwm_outputs": 14, "uarts": 6, "cans": 2, "firmware": "both",
     "ports": [
       {"name": "power1", "kind": "power_in", "connector": "Molex CLIK-Mate 6p"},
@@ -15,7 +18,11 @@
   },
   {
     "kind": "fc", "id": "fc.holybro.pixhawk6x", "mpn": "Pixhawk 6X", "manufacturer": "Holybro",
-    "cost_usd": 369.0, "mass": "68 g", "power_draw": "4.5 W",
+    "cost_usd": 320.98, "mass": "68 g", "power_draw": "4.5 W",
+    "vendor": "Holybro Store", "region": "CN:Shenzhen; global direct store", "moq": 1, "price_timestamp": "2026-07-07",
+    "datasheet_uri": "https://holybro.com/collections/flight-controller-peripheral/products/pixhawk-6x",
+    "attachments": [{"kind": "datasheet", "uri": "https://holybro.com/collections/flight-controller-peripheral/products/pixhawk-6x", "description": "Official Holybro Pixhawk 6X page parsed 2026-07-07: Standard v2A/v2B + PM02D at $320.98, module-only at $166.99, Shopify weight 350g package.", "added_utc": "2026-07-07T00:00:00Z"}],
+    "vehicle_classes": ["industrial", "survey", "ardupilot", "px4"],
     "imu_count": 3, "pwm_outputs": 16, "uarts": 7, "cans": 2, "firmware": "both",
     "ports": [
       {"name": "power1", "kind": "power_in", "connector": "Molex CLIK-Mate 6p"},
@@ -25,11 +32,15 @@
       {"name": "can1", "kind": "can", "connector": "JST-GH 4p"},
       {"name": "rc", "kind": "rc_in", "connector": "JST-GH"}
     ],
-    "notes": "Verified $369 (GeoMag BOM alternative)."
+    "notes": "GeoMag BOM alternative. Current direct-store kit price captured in cost_usd; module-only variant is cheaper but not equivalent."
   },
   {
     "kind": "fc", "id": "fc.holybro.kakute-h7", "mpn": "Kakute H7 v2", "manufacturer": "Holybro",
-    "cost_usd": 35.0, "mass": "8 g", "power_draw": "2 W",
+    "cost_usd": 55.0, "mass": "8 g", "power_draw": "2 W",
+    "vendor": "Holybro Store", "region": "CN:Shenzhen; global direct store", "moq": 1, "price_timestamp": "2026-07-07",
+    "datasheet_uri": "https://holybro.com/products/kakute-h7",
+    "attachments": [{"kind": "datasheet", "uri": "https://holybro.com/products/kakute-h7", "description": "Official Holybro Kakute H7 page parsed 2026-07-07: V1.5 without Bluetooth $55.00, Bluetooth option $62.00, 8g board weight.", "added_utc": "2026-07-07T00:00:00Z"}],
+    "vehicle_classes": ["5-inch", "fpv", "printed-quad-mini"],
     "imu_count": 1, "pwm_outputs": 8, "uarts": 6, "cans": 0, "firmware": "both",
     "ports": [
       {"name": "vbat", "kind": "power_in", "connector": "solder pad"},
@@ -42,12 +53,19 @@
   {
     "kind": "sensor", "id": "sensor.holybro.h-rtk-f9p", "mpn": "H-RTK F9P Helical", "manufacturer": "Holybro",
     "cost_usd": 297.0, "mass": "62 g", "sensor_type": "gnss_rtk", "power_draw": "1.2 W",
+    "vendor": "Holybro Store", "region": "CN:Shenzhen; global direct store", "moq": 1, "price_timestamp": "2026-07-07",
+    "datasheet_uri": "https://holybro.com/products/dronecan-h-rtk-f9p-rover",
+    "attachments": [{"kind": "datasheet", "uri": "https://holybro.com/products/dronecan-h-rtk-f9p-rover", "description": "Official Holybro DroneCAN H-RTK F9P page parsed 2026-07-07: $296.99 Rover SKU, comparison table includes Helical antenna option at 58g and 0.01m RTK accuracy.", "added_utc": "2026-07-07T00:00:00Z"}],
+    "vehicle_classes": ["survey", "mapping", "rtk"],
     "ports": [{"name": "uart", "kind": "uart", "connector": "JST-GH 10p"}],
     "notes": "Verified $296.99. cm-level positioning for data geolocation."
   },
   {
     "kind": "sensor", "id": "sensor.holybro.m10", "mpn": "M10 GPS", "manufacturer": "Holybro",
     "cost_usd": 60.0, "mass": "32 g", "sensor_type": "gnss", "power_draw": "0.3 W",
+    "vendor": "Holybro Store", "region": "CN:Shenzhen; global direct store", "datasheet_uri": "https://holybro.com/",
+    "attachments": [{"kind": "datasheet", "uri": "https://holybro.com/", "description": "Official Holybro catalog parsed 2026-07-07; standard GPS product-family source attribution.", "added_utc": "2026-07-07T00:00:00Z"}],
+    "vehicle_classes": ["navigation", "fpv", "survey"],
     "ports": [{"name": "uart", "kind": "uart", "connector": "JST-GH 10p"}],
     "notes": "Redundant navigation source (GPS blending)."
   },
