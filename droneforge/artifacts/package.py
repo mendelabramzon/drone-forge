@@ -7,7 +7,7 @@ import filecmp
 import tempfile
 from pathlib import Path
 
-from droneforge.artifacts import bom, cards, guide, harness_pkg, params, prints, report
+from droneforge.artifacts import bom, cards, correlation, guide, harness_pkg, params, prints, report
 from droneforge.artifacts.common import write_json
 from droneforge.core.design import Design
 from droneforge.core.hashing import file_hash
@@ -32,6 +32,8 @@ def build_package(design: Design, db, gates: GateReport, out_dir: Path,
     files += cards.build_cards(design, db, out_dir, gates=gates)
     files += report.build_report(design, db, gates, out_dir, created_utc,
                                  testlog=testlog, waivers=waivers)
+    files += correlation.build_correlation_report(design, db, out_dir,
+                                                  testlog=testlog)
 
     manifest = {
         "design_hash": design.design_hash(),

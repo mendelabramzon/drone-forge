@@ -28,6 +28,8 @@ class ProvQ(BaseModel):
     unit: str
     provenance: Provenance = Provenance.P0
     source: str | None = None
+    uncertainty: float | None = None
+    n_samples: int | None = None
 
     @field_validator("unit")
     @classmethod
@@ -51,11 +53,14 @@ class ProvQ(BaseModel):
             converted = self.q.to(unit)
         except pint.DimensionalityError as e:
             raise UnitError(str(e)) from e
+        scale = float(converted.magnitude) / self.magnitude if self.magnitude else 1.0
         return ProvQ(
             magnitude=float(converted.magnitude),
             unit=unit,
             provenance=self.provenance,
             source=self.source,
+            uncertainty=self.uncertainty * abs(scale) if self.uncertainty is not None else None,
+            n_samples=self.n_samples,
         )
 
     def with_provenance(self, provenance: Provenance, source: str | None = None) -> "ProvQ":
@@ -64,10 +69,15 @@ class ProvQ(BaseModel):
             unit=self.unit,
             provenance=provenance,
             source=source if source is not None else self.source,
+            uncertainty=self.uncertainty,
+            n_samples=self.n_samples,
         )
 
     def __str__(self) -> str:
-        return f"{self.magnitude:g} {self.unit} [{self.provenance.value}]"
+        base = f"{self.magnitude:g} {self.unit} [{self.provenance.value}]"
+        if self.uncertainty is not None:
+            base += f" ±{self.uncertainty:g}"
+        return base
 
     @classmethod
     def coerce(cls, value: Any) -> "ProvQ":

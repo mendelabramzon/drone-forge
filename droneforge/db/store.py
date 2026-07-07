@@ -40,6 +40,18 @@ CREATE TABLE IF NOT EXISTS measurements (
     calibration_ref TEXT,
     environment TEXT
 );
+CREATE TABLE IF NOT EXISTS upgrade_log (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    component_id TEXT NOT NULL,
+    param TEXT NOT NULL,
+    old_provenance TEXT NOT NULL,
+    new_provenance TEXT NOT NULL,
+    old_magnitude REAL NOT NULL,
+    new_magnitude REAL NOT NULL,
+    unit TEXT NOT NULL,
+    source TEXT,
+    upgraded_utc TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -164,20 +176,61 @@ class ComponentDB:
         unit: str,
         provenance: Provenance,
         source: str,
+        uncertainty: float | None = None,
+        n_samples: int | None = None,
     ):
-        """Replace one ProvQ parameter with a measured value (the L8 upgrade path)."""
+        """Replace one ProvQ parameter with a measured value (the L8 upgrade path).
+
+        Enforces non-regression: the new provenance must be >= the current level.
+        Logs every upgrade in the upgrade_log table for audit trail.
+        """
         comp = self.get(component_id)
         current = getattr(comp, param, None)
         if not isinstance(current, ProvQ):
             raise TypeError(
                 f"{component_id}.{param} is not an upgradeable quantity parameter"
             )
+        if provenance.rank < current.provenance.rank:
+            raise ValueError(
+                f"provenance regression: {component_id}.{param} is already "
+                f"{current.provenance.value}, cannot downgrade to {provenance.value}"
+            )
         new = ProvQ(
-            magnitude=magnitude, unit=unit, provenance=provenance, source=source
+            magnitude=magnitude, unit=unit, provenance=provenance, source=source,
+            uncertainty=uncertainty, n_samples=n_samples,
         ).to(current.unit)
+        self.conn.execute(
+            "INSERT INTO upgrade_log(component_id, param, old_provenance,"
+            " new_provenance, old_magnitude, new_magnitude, unit, source,"
+            " upgraded_utc) VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                component_id, param, current.provenance.value, provenance.value,
+                current.magnitude, new.magnitude, current.unit, source,
+                datetime.now(UTC).isoformat(),
+            ),
+        )
         updated = comp.model_copy(update={param: new})
         self.upsert(updated)
         return updated
+
+    def upgrade_log(self, component_id: str | None = None) -> list[dict]:
+        q = "SELECT component_id, param, old_provenance, new_provenance," \
+            " old_magnitude, new_magnitude, unit, source, upgraded_utc" \
+            " FROM upgrade_log"
+        args: list = []
+        if component_id:
+            q += " WHERE component_id = ?"
+            args.append(component_id)
+        q += " ORDER BY seq"
+        return [
+            {
+                "component_id": r[0], "param": r[1],
+                "old_provenance": r[2], "new_provenance": r[3],
+                "old_magnitude": r[4], "new_magnitude": r[5],
+                "unit": r[6], "source": r[7], "upgraded_utc": r[8],
+            }
+            for r in self.conn.execute(q, args).fetchall()
+        ]
 
     def add_measurement(
         self,

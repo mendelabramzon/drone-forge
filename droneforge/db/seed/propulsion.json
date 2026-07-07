@@ -299,5 +299,135 @@
     "c_t_provenance": "P0: UIUC-style class fit for 5-in tri-blade; thrust-stand correct",
     "mass_per_prop": "4 g",
     "notes": "5-inch class tri-blade."
+  },
+  {
+    "kind": "motor", "id": "motor.scorpion.4025-390", "mpn": "SII-4025-390KV", "manufacturer": "Scorpion",
+    "cost_usd": 95.0, "mass": "190 g",
+    "kv": {"magnitude": 390, "unit": "rpm/V", "provenance": "P0", "source": "vendor datasheet"},
+    "r_phase": {"magnitude": 0.028, "unit": "ohm", "provenance": "P0", "source": "vendor datasheet"},
+    "i0": {"magnitude": 1.0, "unit": "A", "provenance": "P0", "source": "vendor datasheet"},
+    "max_current": "60 A", "max_power": "1500 W", "s_min": 6, "s_max": 8,
+    "prop_min": "14 in", "prop_max": "17 in", "stator": "4025",
+    "max_winding_temp": "180 degC",
+    "thrust_points": [
+      {"prop": "CF15x5", "voltage": "24 V", "throttle": 1.0,
+       "thrust": {"magnitude": 5100, "unit": "gf", "provenance": "P0", "source": "vendor thrust table"},
+       "power": "980 W"}
+    ],
+    "ports": [{"name": "phase", "kind": "phase_in", "connector": "4mm bullet"}],
+    "vehicle_classes": ["15-inch", "heavy-quad"],
+    "notes": "Heavy-lift quad/hexa class. High-torque wind for large props."
+  },
+  {
+    "kind": "motor", "id": "motor.tmotor.u10ii-kv100", "mpn": "U10 II KV100", "manufacturer": "T-Motor",
+    "cost_usd": 310.0, "mass": "340 g",
+    "kv": {"magnitude": 100, "unit": "rpm/V", "provenance": "P0", "source": "vendor datasheet"},
+    "r_phase": {"magnitude": 0.110, "unit": "ohm", "provenance": "P0", "source": "vendor datasheet"},
+    "i0": {"magnitude": 0.6, "unit": "A", "provenance": "P0", "source": "vendor datasheet"},
+    "max_current": "50 A", "max_power": "2600 W", "s_min": 12, "s_max": 14,
+    "prop_min": "28 in", "prop_max": "34 in", "stator": "U10",
+    "max_winding_temp": "180 degC",
+    "thrust_points": [
+      {"prop": "MF2811", "voltage": "50 V", "throttle": 1.0,
+       "thrust": {"magnitude": 12500, "unit": "gf", "provenance": "P0", "source": "vendor datasheet (12S)"},
+       "power": "2400 W"}
+    ],
+    "ext_field_dipole": {"magnitude": 0.25, "unit": "A*m^2", "provenance": "P0", "source": "class prior from U-series; measure at 0.3/0.5/1.0 m"},
+    "ports": [{"name": "phase", "kind": "phase_in", "connector": "4mm bullet"}],
+    "vehicle_classes": ["28-inch", "heavy-lift-hexa"],
+    "notes": "Heavy-lift class for 25+ kg MTOW systems. 28-34 in props."
+  },
+  {
+    "kind": "motor", "id": "motor.tmotor.mn3510-kv360", "mpn": "Antigravity MN3510 KV360", "manufacturer": "T-Motor",
+    "cost_usd": 55.0, "mass": "52 g",
+    "kv": {"magnitude": 360, "unit": "rpm/V", "provenance": "P0", "source": "vendor datasheet"},
+    "r_phase": {"magnitude": 0.155, "unit": "ohm", "provenance": "P0", "source": "vendor datasheet"},
+    "i0": {"magnitude": 0.4, "unit": "A", "provenance": "P0", "source": "vendor datasheet"},
+    "max_current": "20 A", "max_power": "480 W", "s_min": 4, "s_max": 6,
+    "prop_min": "13 in", "prop_max": "15 in", "stator": "3510",
+    "max_winding_temp": "155 degC",
+    "thrust_points": [
+      {"prop": "CF15x5", "voltage": "22 V", "throttle": 1.0,
+       "thrust": {"magnitude": 1850, "unit": "gf", "provenance": "P0", "source": "vendor thrust table"},
+       "power": "330 W"}
+    ],
+    "ports": [{"name": "phase", "kind": "phase_in", "connector": "3.5mm bullet"}],
+    "vehicle_classes": ["13-inch", "mid-inspection"],
+    "notes": "Lightweight efficiency motor for 3-5 kg inspection quads."
+  },
+  {
+    "kind": "motor", "id": "motor.sunnysky.x4112s-kv400", "mpn": "X4112S KV400", "manufacturer": "SunnySky",
+    "cost_usd": 42.0, "mass": "120 g",
+    "kv": {"magnitude": 400, "unit": "rpm/V", "provenance": "P0", "source": "vendor datasheet"},
+    "r_phase": {"magnitude": 0.058, "unit": "ohm", "provenance": "P0", "source": "vendor datasheet"},
+    "i0": {"magnitude": 0.7, "unit": "A", "provenance": "P0", "source": "vendor datasheet"},
+    "max_current": "35 A", "max_power": "900 W", "s_min": 4, "s_max": 6,
+    "prop_min": "13 in", "prop_max": "16 in", "stator": "4112",
+    "max_winding_temp": "150 degC",
+    "thrust_points": [
+      {"prop": "CF15x5", "voltage": "24 V", "throttle": 1.0,
+       "thrust": {"magnitude": 3200, "unit": "gf", "provenance": "P0", "source": "vendor thrust table"},
+       "power": "640 W"}
+    ],
+    "ports": [{"name": "phase", "kind": "phase_in", "connector": "3.5mm bullet"}],
+    "vehicle_classes": ["15-inch", "mid-heavy"],
+    "notes": "Budget alternative for inspection/mapping class."
+  },
+  {
+    "kind": "esc", "id": "esc.kde.uashv-85a", "mpn": "UAS-HV 85A+HW", "manufacturer": "KDE Direct",
+    "cost_usd": 150.0, "mass": "82 g",
+    "cont_current": "85 A", "burst_current": "120 A", "s_min": 6, "s_max": 14,
+    "efficiency": 0.97, "control": "other", "telemetry": true,
+    "max_case_temp": "110 degC",
+    "r_th_case_air": {"magnitude": 2.0, "unit": "delta_degC/W", "provenance": "P0", "source": "estimate, large heatsink in prop wash"},
+    "ports": [
+      {"name": "dc", "kind": "power_in", "connector": "solder pad"},
+      {"name": "phase", "kind": "phase_out", "connector": "4mm bullet"},
+      {"name": "signal", "kind": "pwm_in"}
+    ],
+    "vehicle_classes": ["heavy-lift-hexa", "28-inch"],
+    "notes": "UAS-grade ESC with conformal coating and telemetry. Heavy-lift class."
+  },
+  {
+    "kind": "battery", "id": "battery.tattu.12s-16000-15c", "mpn": "Tattu 12S 16000mAh 15C", "manufacturer": "Gens Ace",
+    "cost_usd": 850.0, "mass": "4200 g", "chemistry": "LiPo", "s": 12, "p": 1,
+    "capacity": {"magnitude": 16000, "unit": "mAh", "provenance": "P0", "source": "vendor datasheet"},
+    "c_rate_cont": 15.0, "c_rate_burst": 30.0,
+    "r_int": {"magnitude": 28, "unit": "mohm", "provenance": "P0", "source": "class estimate"},
+    "v_cell_max": "4.2 V", "v_cell_nom": "3.7 V", "v_cell_min_loaded": "3.3 V",
+    "max_cell_temp": "60 degC", "connector": "AS150U",
+    "vehicle_classes": ["heavy-lift-hexa"],
+    "notes": "Mid-weight 12S pack for heavy-lift platforms."
+  },
+  {
+    "kind": "battery", "id": "battery.tattu.6s-12000-15c", "mpn": "Tattu 6S 12000mAh 15C", "manufacturer": "Gens Ace",
+    "cost_usd": 200.0, "mass": "1480 g", "chemistry": "LiPo", "s": 6, "p": 1,
+    "capacity": {"magnitude": 12000, "unit": "mAh", "provenance": "P0", "source": "vendor datasheet"},
+    "c_rate_cont": 15.0, "c_rate_burst": 30.0,
+    "r_int": {"magnitude": 14, "unit": "mohm", "provenance": "P0", "source": "class estimate"},
+    "v_cell_max": "4.2 V", "v_cell_nom": "3.7 V", "v_cell_min_loaded": "3.3 V",
+    "max_cell_temp": "60 degC", "connector": "AS150U",
+    "vehicle_classes": ["mid-heavy", "15-inch"],
+    "notes": "6S endurance pack, pairs as 12S string for mid-heavy platforms."
+  },
+  {
+    "kind": "prop", "id": "prop.tmotor.g32x105", "mpn": "G32x10.5 CF", "manufacturer": "T-Motor",
+    "cost_usd": 85.0, "mass": "130 g", "designation": "G32x10.5",
+    "diameter": "32 in", "pitch": "10.5 in", "blades": 2, "folding": true, "material": "CF",
+    "c_t": 0.0390, "c_p": 0.00880,
+    "c_t_provenance": "P0: class fit FM 0.73; thrust-stand correct",
+    "mass_per_prop": "130 g",
+    "vehicle_classes": ["heavy-lift-hexa", "28-inch"],
+    "notes": "Heavy-lift folding prop for U10/U13 class motors."
+  },
+  {
+    "kind": "prop", "id": "prop.tmotor.cf13x44", "mpn": "CF13x4.4", "manufacturer": "T-Motor",
+    "cost_usd": 18.0, "mass": "14 g", "designation": "CF13x4.4",
+    "diameter": "13 in", "pitch": "4.4 in", "blades": 2, "folding": false, "material": "CF",
+    "c_t": 0.0500, "c_p": 0.01260,
+    "c_t_provenance": "P0: class fit FM 0.70; thrust-stand correct",
+    "mass_per_prop": "14 g",
+    "vehicle_classes": ["13-inch", "mid-inspection"],
+    "notes": "Compact inspection class prop for MN3510/similar."
   }
 ]

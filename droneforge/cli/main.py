@@ -957,6 +957,30 @@ def db_audit(
                       f"across {len(meas_counts)} component(s)")
 
 
+@db_app.command("upgrades")
+def db_upgrades(
+    component_id: str = typer.Argument(None),
+    db: str = typer.Option(None, "--db"),
+):
+    """Show parameter upgrade audit trail (provenance changes over time)."""
+    cdb = _open_db(db)
+    entries = cdb.upgrade_log(component_id)
+    if not entries:
+        console.print("[dim]no parameter upgrades recorded yet[/dim]")
+        return
+    t = Table(title=f"upgrade log ({len(entries)} entries)")
+    for col in ("Component", "Param", "Provenance", "Old", "New", "Unit", "Source", "When"):
+        t.add_column(col)
+    for u in entries:
+        t.add_row(
+            u["component_id"], u["param"],
+            f"{u['old_provenance']} → {u['new_provenance']}",
+            f"{u['old_magnitude']:g}", f"{u['new_magnitude']:g}",
+            u["unit"], u["source"] or "—", u["upgraded_utc"][:19],
+        )
+    console.print(t)
+
+
 @app.command()
 def status(
     project: Path,

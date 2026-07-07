@@ -18,6 +18,19 @@ PortKind = Literal[
     "can", "uart", "i2c", "pwm_in", "pwm_out", "rc_in", "telemetry",
 ]
 
+AttachmentKind = Literal[
+    "datasheet", "bench_csv", "thrust_table", "photo",
+    "calibration_cert", "test_report", "other",
+]
+
+
+class SourceAttachment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: AttachmentKind
+    uri: str
+    description: str = ""
+    added_utc: str = ""
+
 
 class Port(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -44,6 +57,8 @@ class ComponentBase(BaseModel):
     moq: int | None = None
     price_timestamp: str = ""
     datasheet_uri: str = ""
+    attachments: list[SourceAttachment] = Field(default_factory=list)
+    vehicle_classes: list[str] = Field(default_factory=list)
 
 
 class PropPoint(BaseModel):

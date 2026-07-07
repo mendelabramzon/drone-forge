@@ -9,20 +9,26 @@
         "magnitude": 2000.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "power": {
         "magnitude": 0.0,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "carriage": "towed",
       "standoff": {
         "magnitude": 4.0,
         "unit": "m",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "keepouts": [
         "tow_line",
@@ -33,38 +39,50 @@
       "magnitude": 20.0,
       "unit": "min",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "environment": {
       "wind": {
         "magnitude": 10.0,
         "unit": "m/s",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "gusts": {
         "magnitude": 14.0,
         "unit": "m/s",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "temp_min": {
         "magnitude": -15.0,
         "unit": "degC",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "temp_max": {
         "magnitude": 35.0,
         "unit": "degC",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "altitude_max": {
         "magnitude": 4500.0,
         "unit": "m",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       }
     },
     "speeds": {
@@ -72,13 +90,17 @@
         "magnitude": 4.0,
         "unit": "m/s",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "transit": {
         "magnitude": 10.0,
         "unit": "m/s",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       }
     },
     "transport": "two_cases_23kg",
@@ -89,20 +111,26 @@
         "magnitude": 0.5,
         "unit": "nT",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "max_mtow": {
         "magnitude": 15.0,
         "unit": "kg",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       }
     },
     "avionics_power": {
       "magnitude": 60.0,
       "unit": "W",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "margins": {
       "hover_throttle_max": 0.5,
@@ -112,7 +140,9 @@
         "magnitude": 2.0,
         "unit": "min",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "survey_power_factor": null,
       "dod_usable": null
@@ -143,7 +173,9 @@
           "magnitude": 2000.0,
           "unit": "g",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Mission input",
@@ -162,7 +194,9 @@
           "magnitude": 0.0,
           "unit": "W",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Mission input",
@@ -181,7 +215,9 @@
           "magnitude": 4.0,
           "unit": "m",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Magnetic/wash standoff; dipole falls 1/r^3",
@@ -200,7 +236,9 @@
           "magnitude": 20.0,
           "unit": "min",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Mission input; evaluated at design-point density, survey power",
@@ -219,7 +257,9 @@
           "magnitude": 4.0,
           "unit": "m/s",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Mission input",
@@ -238,7 +278,9 @@
           "magnitude": 4.8,
           "unit": "kilometer",
           "provenance": "P0",
-          "source": "derived"
+          "source": "derived",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Productivity metric (R5 pattern)",
@@ -258,7 +300,9 @@
           "magnitude": 10.0,
           "unit": "m/s",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Operate at sustained wind",
@@ -277,7 +321,9 @@
           "magnitude": 14.0,
           "unit": "m/s",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Mission input",
@@ -296,13 +342,17 @@
           "magnitude": -15.0,
           "unit": "degC",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": {
           "magnitude": 35.0,
           "unit": "degC",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "rationale": "Field reality (R14 pattern)",
         "derived_from": [
@@ -320,7 +370,9 @@
           "magnitude": 0.6526293533216017,
           "unit": "kilogram / meter ** 3",
           "provenance": "P0",
-          "source": "ISA 4500 m + hot-day offset 49.2 K"
+          "source": "ISA 4500 m + hot-day offset 49.2 K",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "All power/thrust sizing at the worst-case density altitude",
@@ -382,7 +434,9 @@
           "magnitude": 2.0,
           "unit": "min",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Climb / RTL / landing allowance (sizing-calculator pattern)",
@@ -453,7 +507,9 @@
           "magnitude": 150.0,
           "unit": "meter / second",
           "provenance": "P0",
-          "source": "Powertrain §5 rule"
+          "source": "Powertrain §5 rule",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Hover tip speed < ~150 m/s (noise, compressibility)",
@@ -470,7 +526,9 @@
           "magnitude": 15.0,
           "unit": "kg",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Mission constraint",
@@ -501,7 +559,9 @@
           "magnitude": 5.0,
           "unit": "millimeter",
           "provenance": "P0",
-          "source": "H6 ATP: CG within +/-5 mm"
+          "source": "H6 ATP: CG within +/-5 mm",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Weigh-and-balance envelope (gate G1)",
@@ -566,7 +626,9 @@
           "magnitude": 30.0,
           "unit": "delta_degree_Celsius",
           "provenance": "P0",
-          "source": "Powertrain §8"
+          "source": "Powertrain §8",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Conductor temp rise < ~30 C in still air",
@@ -583,7 +645,9 @@
           "magnitude": 0.0,
           "unit": "volt",
           "provenance": "P0",
-          "source": "gate G5"
+          "source": "gate G5",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Loaded voltage above per-cell floor at end of usable charge, max-continuous current",
@@ -600,7 +664,9 @@
           "magnitude": 35.0,
           "unit": "degC",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "ESC/motor/battery steady-state below derated limits at ambient temp_max (gate G3 uses component limits)",
@@ -619,7 +685,9 @@
           "magnitude": 0.5,
           "unit": "nT",
           "provenance": "P0",
-          "source": null
+          "source": null,
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Data quality; drives standoff and wiring rules (R11 pattern)",
@@ -638,7 +706,9 @@
           "magnitude": 0.35,
           "unit": "nanotesla",
           "provenance": "P0",
-          "source": "Powertrain §8: 0.35 of 0.5 nT"
+          "source": "Powertrain §8: 0.35 of 0.5 nT",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Joint signature model allocation; x1.5 pre-correlation margin applied by gate G6",
@@ -657,7 +727,9 @@
           "magnitude": 46.0,
           "unit": "kilogram",
           "provenance": "P0",
-          "source": "airline / pickup logistics"
+          "source": "airline / pickup logistics",
+          "uncertainty": null,
+          "n_samples": null
         },
         "value_hi": null,
         "rationale": "Folds into 2 case(s), each under 23 kg (R16 pattern)",
@@ -760,26 +832,34 @@
       "magnitude": 13.654,
       "unit": "kg",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "n_rotors": 6,
     "rho_design": {
       "magnitude": 0.6526293533216017,
       "unit": "kg/m^3",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "rho_sl": {
       "magnitude": 1.225,
       "unit": "kg/m^3",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "disc_loading": {
       "magnitude": 56.2,
       "unit": "N/m^2",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "hover": {
       "name": "hover SL ISA",
@@ -787,50 +867,66 @@
         "magnitude": 22.316543092711484,
         "unit": "N",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "rotor_speed": {
         "magnitude": 2531.530565243147,
         "unit": "rpm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_current": {
         "magnitude": 8.817623952854557,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_voltage": {
         "magnitude": 21.310359396287723,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "throttle": 0.4772,
       "bus_voltage": {
         "magnitude": 44.658903005364344,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "bus_current": {
         "magnitude": 27.369899876598392,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "electrical_power": {
         "magnitude": 1222.309703855541,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "shaft_power_per_rotor": {
         "magnitude": 164.40010523040968,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "c_rate": 1.244
     },
@@ -840,50 +936,66 @@
         "magnitude": 22.316543092711484,
         "unit": "N",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "rotor_speed": {
         "magnitude": 3468.3100801030696,
         "unit": "rpm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_current": {
         "magnitude": 8.817623952854557,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_voltage": {
         "magnitude": 28.804595515167104,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "throttle": 0.6491,
       "bus_voltage": {
         "magnitude": 44.3773702115468,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "bus_current": {
         "magnitude": 36.75432661274853,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "electrical_power": {
         "magnitude": 1631.0603589700481,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "shaft_power_per_rotor": {
         "magnitude": 225.23549585737274,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "c_rate": 1.671
     },
@@ -893,50 +1005,66 @@
         "magnitude": 44.63308618542297,
         "unit": "N",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "rotor_speed": {
         "magnitude": 4904.931153797077,
         "unit": "rpm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_current": {
         "magnitude": 16.93524790570912,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_voltage": {
         "magnitude": 41.27167897906171,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "throttle": 0.9739,
       "bus_voltage": {
         "magnitude": 42.37685973744952,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "bus_current": {
         "magnitude": 103.43800975476182,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "electrical_power": {
         "magnitude": 4383.378030898477,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "shaft_power_per_rotor": {
         "magnitude": 637.0621859386513,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "c_rate": 4.702
     },
@@ -946,50 +1074,66 @@
         "magnitude": 26.77985171125378,
         "unit": "N",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "rotor_speed": {
         "magnitude": 3799.3433345900016,
         "unit": "rpm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_current": {
         "magnitude": 10.441148743425467,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "motor_voltage": {
         "magnitude": 31.64768452593107,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "throttle": 0.7146,
       "bus_voltage": {
         "magnitude": 44.28550795063879,
         "unit": "V",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "bus_current": {
         "magnitude": 39.816402183544916,
         "unit": "A",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "electrical_power": {
         "magnitude": 1763.2895954652101,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "shaft_power_per_rotor": {
         "magnitude": 296.0797483966666,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "c_rate": 1.81
     },
@@ -997,31 +1141,41 @@
       "magnitude": 23.12,
       "unit": "min",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "usable_energy": {
       "magnitude": 781.44,
       "unit": "W*hr",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "mission_energy": {
       "magnitude": 719.216019572815,
       "unit": "W*hr",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "hover_efficiency": {
       "magnitude": 8.37,
       "unit": "gf/W",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "tip_speed": {
       "magnitude": 129.2,
       "unit": "m/s",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "cost_usd": 5816.0
   },
@@ -1032,25 +1186,33 @@
         "magnitude": 100.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -8.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "avionics",
       "provenance": "P0"
@@ -1061,25 +1223,33 @@
         "magnitude": 62.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -150.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "avionics",
       "provenance": "P0"
@@ -1090,25 +1260,33 @@
         "magnitude": 32.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 35.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -60.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "avionics",
       "provenance": "P0"
@@ -1119,25 +1297,33 @@
         "magnitude": 30.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 45.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -10.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "avionics",
       "provenance": "P0"
@@ -1148,25 +1334,33 @@
         "magnitude": 85.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 28.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "avionics",
       "provenance": "P0"
@@ -1177,25 +1371,33 @@
         "magnitude": 20.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 40.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 60.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "avionics",
       "provenance": "P0"
@@ -1206,25 +1408,33 @@
         "magnitude": 500.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 85.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "avionics",
       "provenance": "P0"
@@ -1235,25 +1445,33 @@
         "magnitude": 2000.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 120.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "payload",
       "provenance": "P0"
@@ -1264,25 +1482,33 @@
         "magnitude": 450.5795080233182,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 22.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "harness",
       "provenance": "P0"
@@ -1293,25 +1519,33 @@
         "magnitude": 198.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 677.4916733805663,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 391.1499999999999,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1322,25 +1556,33 @@
         "magnitude": 95.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 677.4916733805663,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 391.1499999999999,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -15.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1351,25 +1593,33 @@
         "magnitude": 20.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 623.2923395101211,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 359.85799999999995,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 18.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1380,25 +1630,33 @@
         "magnitude": 107.03904000000003,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 408.0278689930383,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 235.57499999999996,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 8.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "structure",
       "provenance": "P0"
@@ -1409,25 +1667,33 @@
         "magnitude": 198.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 4.790205954864872e-14,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 782.3,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1438,25 +1704,33 @@
         "magnitude": 95.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 4.790205954864872e-14,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 782.3,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -15.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1467,25 +1741,33 @@
         "magnitude": 20.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 4.4069894784756824e-14,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 719.716,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 18.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1496,25 +1778,33 @@
         "magnitude": 107.03904000000003,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 2.8849616970913775e-14,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 471.15,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 8.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "structure",
       "provenance": "P0"
@@ -1525,25 +1815,33 @@
         "magnitude": 198.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -677.4916733805662,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 391.15000000000026,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1554,25 +1852,33 @@
         "magnitude": 95.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -677.4916733805662,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 391.15000000000026,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -15.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1583,25 +1889,33 @@
         "magnitude": 20.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -623.292339510121,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 359.85800000000023,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 18.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1612,25 +1926,33 @@
         "magnitude": 107.03904000000003,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -408.02786899303817,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 235.57500000000016,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 8.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "structure",
       "provenance": "P0"
@@ -1641,25 +1963,33 @@
         "magnitude": 198.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -677.4916733805665,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -391.1499999999998,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1670,25 +2000,33 @@
         "magnitude": 95.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -677.4916733805665,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -391.1499999999998,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -15.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1699,25 +2037,33 @@
         "magnitude": 20.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -623.2923395101211,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -359.85799999999983,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 18.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1728,25 +2074,33 @@
         "magnitude": 107.03904000000003,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -408.02786899303834,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -235.57499999999987,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 8.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "structure",
       "provenance": "P0"
@@ -1757,25 +2111,33 @@
         "magnitude": 198.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -1.4370617864594614e-13,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -782.3,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1786,25 +2148,33 @@
         "magnitude": 95.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -1.4370617864594614e-13,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -782.3,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -15.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1815,25 +2185,33 @@
         "magnitude": 20.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -1.3220968435427045e-13,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -719.716,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 18.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1844,25 +2222,33 @@
         "magnitude": 107.03904000000003,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": -8.654885091274131e-14,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -471.15,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 8.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "structure",
       "provenance": "P0"
@@ -1873,25 +2259,33 @@
         "magnitude": 198.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 677.4916733805665,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -391.1499999999997,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1902,25 +2296,33 @@
         "magnitude": 95.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 677.4916733805665,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -391.1499999999997,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": -15.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1931,25 +2333,33 @@
         "magnitude": 20.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 623.2923395101211,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -359.8579999999997,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 18.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "propulsion",
       "provenance": "P0"
@@ -1960,25 +2370,33 @@
         "magnitude": 107.03904000000003,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 408.02786899303834,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": -235.57499999999982,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 8.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "structure",
       "provenance": "P0"
@@ -1989,25 +2407,33 @@
         "magnitude": 1552.3139588444083,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 45.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "structure",
       "provenance": "P0"
@@ -2018,25 +2444,33 @@
         "magnitude": 6300.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "x": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "y": {
         "magnitude": 0.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "z": {
         "magnitude": 40.0,
         "unit": "mm",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "category": "power",
       "provenance": "P0"
@@ -2047,26 +2481,34 @@
       "magnitude": 44.400000000000006,
       "unit": "V",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "net_count": 19,
     "harness_mass_est": {
       "magnitude": 533.0,
       "unit": "g",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "loop_dipole_total": {
       "magnitude": 0.03855767147851474,
       "unit": "A*m^2",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     },
     "b_at_sensor": {
       "magnitude": 3.1204927233703588,
       "unit": "nT",
       "provenance": "P0",
-      "source": null
+      "source": null,
+      "uncertainty": null,
+      "n_samples": null
     }
   },
   "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",

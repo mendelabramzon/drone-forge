@@ -472,9 +472,9 @@ def test_db_audit_json(tmp_path):
     result = runner.invoke(app, ["db", "audit", "--json", "--db", str(db_path)])
     assert result.exit_code == 0
     doc = json.loads(result.output)
-    assert doc["total_components"] == 40
-    assert doc["by_kind"]["motor"] == 7
-    assert doc["provenance_totals"]["P0"] == 212
+    assert doc["total_components"] == 49
+    assert doc["by_kind"]["motor"] == 11
+    assert doc["provenance_totals"]["P0"] == 276
     assert len(doc["bench_priority"]) == 10
     assert len(doc["motor_prop_gaps"]) > 0
     assert all(c["p0_count"] > 0 for c in doc["components"])
