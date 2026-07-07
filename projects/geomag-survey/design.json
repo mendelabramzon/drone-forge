@@ -763,7 +763,8 @@
     "gear_height_mm": 350.0,
     "plate_span_mm": 336.0,
     "fold": "arms swing aft",
-    "wheelbase_mm": 1564.6
+    "wheelbase_mm": 1564.6,
+    "foldable": 1.0
   },
   "selections": [
     {

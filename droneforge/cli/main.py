@@ -341,7 +341,7 @@ def gate(
     as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
     db: str = typer.Option(None, "--db"),
 ):
-    """Run verification gates G1-G8 against the compiled design."""
+    """Run verification gates G1-G12 against the compiled design."""
     from droneforge.core.waiver import WaiverLog
 
     cdb = _open_db(db)

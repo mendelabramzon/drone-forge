@@ -1,5 +1,5 @@
 {
-  "design_hash": "sha256:0001fd33d24874fea853fba1dfbafa31497b72bcd2e8eebe14a121cf0fb5d6a5",
+  "design_hash": "sha256:3e30a05218c38adbc7e19c8c8ec61d47eedc980bcb94df3ad2d6b765ed2a9726",
   "generator": "droneforge/0.2.0",
   "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
   "results": [
@@ -399,6 +399,255 @@
       "deltas": [],
       "kernels": [
         "verify.sitl (ArduPilot)"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G9",
+      "name": "Maintainability",
+      "status": "PASS",
+      "requirement_ids": [],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "assembly step count",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "8",
+          "limit": "15",
+          "margin": "+7 steps",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "unique tool count",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "5",
+          "limit": "8",
+          "margin": "+3",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "unique fastener types",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "7",
+          "limit": "8",
+          "margin": "+1",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "manufacturing process diversity",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "1 (fdm)",
+          "limit": "4",
+          "margin": "+3",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "unique frame parts",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "4",
+          "limit": "10",
+          "margin": "+6",
+          "severity": "warning",
+          "detail": ""
+        }
+      ],
+      "margins": [
+        "8 assembly steps, 7 fastener types, 5 tools",
+        "4 unique frame parts across 1 process(es): fdm"
+      ],
+      "deltas": [],
+      "kernels": [
+        "templates.printed-quad-mini"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G10",
+      "name": "Environmental",
+      "status": "PASS",
+      "requirement_ids": [
+        "REQ-ENV-001",
+        "REQ-ENV-003",
+        "REQ-ENV-004"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "battery temperature floor",
+          "requirement_ids": [
+            "REQ-ENV-003"
+          ],
+          "passed": true,
+          "measured": "0 C",
+          "limit": "-20 C (LiPo absolute)",
+          "margin": "+20 C",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "battery temperature ceiling",
+          "requirement_ids": [
+            "REQ-ENV-003"
+          ],
+          "passed": true,
+          "measured": "35 C ambient",
+          "limit": "60 C (LiPo safe)",
+          "margin": "+25 C",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "altitude ceiling",
+          "requirement_ids": [
+            "REQ-ENV-004"
+          ],
+          "passed": true,
+          "measured": "500 m",
+          "limit": "5000 m",
+          "margin": "+4500 m",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "gust factor",
+          "requirement_ids": [
+            "REQ-ENV-001"
+          ],
+          "passed": true,
+          "measured": "1.50 (12/8 m/s)",
+          "limit": "2.0",
+          "margin": "+0.50",
+          "severity": "warning",
+          "detail": ""
+        }
+      ],
+      "margins": [
+        "temperature 0..35 C vs LiPo safe -20..60 C",
+        "altitude 500 m (limit 5000 m)",
+        "wind 8 m/s, gusts 12 m/s (ratio 1.50)"
+      ],
+      "deltas": [],
+      "kernels": [
+        "atmosphere"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G11",
+      "name": "Operations & transport",
+      "status": "PASS",
+      "requirement_ids": [],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "no transport constraint",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "none specified",
+          "limit": "—",
+          "margin": "",
+          "severity": "warning",
+          "detail": "consider specifying transport constraints for field deployment"
+        }
+      ],
+      "margins": [
+        "no transport constraint specified"
+      ],
+      "deltas": [],
+      "kernels": [
+        "mission"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G12",
+      "name": "Compliance evidence",
+      "status": "PASS",
+      "requirement_ids": [],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "requirements defined",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "26",
+          "limit": "> 0",
+          "margin": "",
+          "severity": "blocker",
+          "detail": "requirements are the traceability foundation"
+        },
+        {
+          "name": "mass ledger populated",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "23 items",
+          "limit": "> 0",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "component selections",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "7 selections",
+          "limit": ">= 4 (motor, esc, prop, battery)",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "design hash",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "sha256:3e30a05218c38adb…",
+          "limit": "non-empty",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "operating points computed",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "hover + hot-high + max-cont",
+          "limit": "all key points",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "electrical summary",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "present",
+          "limit": "harness synthesized",
+          "margin": "",
+          "severity": "warning",
+          "detail": ""
+        }
+      ],
+      "margins": [
+        "design hash sha256:3e30a05218c38adb…",
+        "26 requirements, 7 selections, 23 mass items",
+        "generator droneforge/0.2.0"
+      ],
+      "deltas": [],
+      "kernels": [
+        "compiler"
       ],
       "provenance_floor": "P0",
       "details": {}

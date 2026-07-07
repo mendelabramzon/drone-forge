@@ -119,6 +119,8 @@ def build_design(
 
     params = dict(fit.params)
     params["wheelbase_mm"] = round(fit.wheelbase_mm, 1)
+    params["hub_radius_mm"] = round(fit.hub_radius_mm, 1)
+    params["foldable"] = params.get("fold", "rigid") != "rigid"
 
     return Design(
         generator=GENERATOR,

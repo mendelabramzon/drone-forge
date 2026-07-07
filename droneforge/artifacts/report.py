@@ -167,6 +167,15 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
                      "Conditions", "Expires"], waiver_rows, ["p0"] * len(waiver_rows))
         )
 
+    margin_rows, margin_cls = [], []
+    for g in gates.results:
+        for c in g.checks:
+            if c.margin and c.passed:
+                margin_rows.append([g.id, c.name, c.measured, c.limit, c.margin,
+                                    ", ".join(c.requirement_ids) or "—"])
+                margin_cls.append("")
+    margin_rows.sort(key=lambda r: r[4])
+
     body = (
         "<h2>Vehicle</h2>"
         + table(["", ""], [
@@ -192,6 +201,12 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         "limits, and margins. Failed checks are highlighted.</p>"
         + table(["Gate", "Check", "Requirement", "Status", "Measured", "Limit", "Margin"],
                 check_rows, check_cls)
+        + "<h2>Margin waterfall</h2>"
+        + "<p class='small'>All passing gate checks sorted by tightest margin "
+        "first. The tightest margins are the design's weakest links and "
+        "should be priorities for bench validation.</p>"
+        + table(["Gate", "Check", "Measured", "Limit", "Margin", "Requirement"],
+                margin_rows, margin_cls)
         + waiver_section
         + coverage_section
         + "<h2>Mass budget</h2>" + table(["Category", "Mass", "Share"], mass_rows)

@@ -11,7 +11,9 @@
         "magnitude": 800.0,
         "unit": "g",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Mission input",
@@ -30,7 +32,9 @@
         "magnitude": 15.0,
         "unit": "W",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Mission input",
@@ -49,7 +53,9 @@
         "magnitude": 30.0,
         "unit": "min",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Mission input; evaluated at design-point density, survey power",
@@ -68,7 +74,9 @@
         "magnitude": 6.0,
         "unit": "m/s",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Mission input",
@@ -87,7 +95,9 @@
         "magnitude": 10.8,
         "unit": "kilometer",
         "provenance": "P0",
-        "source": "derived"
+        "source": "derived",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Productivity metric (R5 pattern)",
@@ -107,7 +117,9 @@
         "magnitude": 10.0,
         "unit": "m/s",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Operate at sustained wind",
@@ -126,13 +138,17 @@
         "magnitude": -10.0,
         "unit": "degC",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": {
         "magnitude": 40.0,
         "unit": "degC",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "rationale": "Field reality (R14 pattern)",
       "derived_from": [
@@ -150,7 +166,9 @@
         "magnitude": 0.9406621010810207,
         "unit": "kilogram / meter ** 3",
         "provenance": "P0",
-        "source": "ISA 1500 m + hot-day offset 34.8 K"
+        "source": "ISA 1500 m + hot-day offset 34.8 K",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "All power/thrust sizing at the worst-case density altitude",
@@ -212,7 +230,9 @@
         "magnitude": 2.0,
         "unit": "minute",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Climb / RTL / landing allowance (sizing-calculator pattern)",
@@ -283,7 +303,9 @@
         "magnitude": 150.0,
         "unit": "meter / second",
         "provenance": "P0",
-        "source": "Powertrain §5 rule"
+        "source": "Powertrain §5 rule",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Hover tip speed < ~150 m/s (noise, compressibility)",
@@ -300,7 +322,9 @@
         "magnitude": 25.0,
         "unit": "kilogram",
         "provenance": "P0",
-        "source": "regulatory class"
+        "source": "regulatory class",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Sub-25 kg class keeps regulatory burden low (R3 pattern)",
@@ -329,7 +353,9 @@
         "magnitude": 5.0,
         "unit": "millimeter",
         "provenance": "P0",
-        "source": "H6 ATP: CG within +/-5 mm"
+        "source": "H6 ATP: CG within +/-5 mm",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Weigh-and-balance envelope (gate G1)",
@@ -394,7 +420,9 @@
         "magnitude": 30.0,
         "unit": "delta_degree_Celsius",
         "provenance": "P0",
-        "source": "Powertrain §8"
+        "source": "Powertrain §8",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Conductor temp rise < ~30 C in still air",
@@ -411,7 +439,9 @@
         "magnitude": 0.0,
         "unit": "volt",
         "provenance": "P0",
-        "source": "gate G5"
+        "source": "gate G5",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Loaded voltage above per-cell floor at end of usable charge, max-continuous current",
@@ -428,7 +458,9 @@
         "magnitude": 40.0,
         "unit": "degC",
         "provenance": "P0",
-        "source": null
+        "source": null,
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "ESC/motor/battery steady-state below derated limits at ambient temp_max (gate G3 uses component limits)",
@@ -447,7 +479,9 @@
         "magnitude": 23.0,
         "unit": "kilogram",
         "provenance": "P0",
-        "source": "airline / pickup logistics"
+        "source": "airline / pickup logistics",
+        "uncertainty": null,
+        "n_samples": null
       },
       "value_hi": null,
       "rationale": "Folds into 1 case(s), each under 23 kg (R16 pattern)",

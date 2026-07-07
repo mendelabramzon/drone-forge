@@ -1,5 +1,5 @@
 {
-  "design_hash": "sha256:d4fc4f62789910d3c6e54fa2c41a9745ac96200d4c1b7be12afdc7d3fd90689e",
+  "design_hash": "sha256:558b56c3c602d76166e7bd642d3aed4e3b1140abbaa65e39db37d3951fcb2e04",
   "generator": "droneforge/0.2.0",
   "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
   "results": [
@@ -411,6 +411,284 @@
       "deltas": [],
       "kernels": [
         "verify.sitl (ArduPilot)"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G9",
+      "name": "Maintainability",
+      "status": "PASS",
+      "requirement_ids": [],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "assembly step count",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "12",
+          "limit": "15",
+          "margin": "+3 steps",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "unique tool count",
+          "requirement_ids": [],
+          "passed": false,
+          "measured": "11",
+          "limit": "8",
+          "margin": "-3",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "unique fastener types",
+          "requirement_ids": [],
+          "passed": false,
+          "measured": "9",
+          "limit": "8",
+          "margin": "-1",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "manufacturing process diversity",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "4 (cnc, sls, tube-cut, waterjet)",
+          "limit": "4",
+          "margin": "+0",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "unique frame parts",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "6",
+          "limit": "10",
+          "margin": "+4",
+          "severity": "warning",
+          "detail": ""
+        }
+      ],
+      "margins": [
+        "12 assembly steps, 9 fastener types, 11 tools",
+        "6 unique frame parts across 4 process(es): cnc, sls, tube-cut, waterjet"
+      ],
+      "deltas": [],
+      "kernels": [
+        "templates.tube-hexa-heavy"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G10",
+      "name": "Environmental",
+      "status": "PASS",
+      "requirement_ids": [
+        "REQ-ENV-001",
+        "REQ-ENV-003",
+        "REQ-ENV-004"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "battery temperature floor",
+          "requirement_ids": [
+            "REQ-ENV-003"
+          ],
+          "passed": true,
+          "measured": "-10 C",
+          "limit": "-20 C (LiPo absolute)",
+          "margin": "+10 C",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "battery cold derating",
+          "requirement_ids": [
+            "REQ-ENV-003"
+          ],
+          "passed": true,
+          "measured": "-10 C",
+          "limit": "0 C (capacity derating begins)",
+          "margin": "-10 C",
+          "severity": "warning",
+          "detail": "expect ~15% capacity loss and 2x IR below 0 C"
+        },
+        {
+          "name": "battery temperature ceiling",
+          "requirement_ids": [
+            "REQ-ENV-003"
+          ],
+          "passed": true,
+          "measured": "40 C ambient",
+          "limit": "60 C (LiPo safe)",
+          "margin": "+20 C",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "altitude ceiling",
+          "requirement_ids": [
+            "REQ-ENV-004"
+          ],
+          "passed": true,
+          "measured": "1500 m",
+          "limit": "5000 m",
+          "margin": "+3500 m",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "gust factor",
+          "requirement_ids": [
+            "REQ-ENV-001"
+          ],
+          "passed": true,
+          "measured": "1.50 (15/10 m/s)",
+          "limit": "2.0",
+          "margin": "+0.50",
+          "severity": "warning",
+          "detail": ""
+        }
+      ],
+      "margins": [
+        "temperature -10..40 C vs LiPo safe -20..60 C",
+        "altitude 1500 m (limit 5000 m)",
+        "wind 10 m/s, gusts 15 m/s (ratio 1.50)"
+      ],
+      "deltas": [],
+      "kernels": [
+        "atmosphere"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G11",
+      "name": "Operations & transport",
+      "status": "PASS",
+      "requirement_ids": [
+        "REQ-TRN-001"
+      ],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "transport mass",
+          "requirement_ids": [
+            "REQ-TRN-001"
+          ],
+          "passed": true,
+          "measured": "8.60 kg",
+          "limit": "23 kg",
+          "margin": "+14.4 kg",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "transport dimensions",
+          "requirement_ids": [
+            "REQ-TRN-001"
+          ],
+          "passed": false,
+          "measured": "1565 mm (wheelbase)",
+          "limit": "900 mm",
+          "margin": "-665 mm",
+          "severity": "warning",
+          "detail": "folding booms or prop removal may resolve this"
+        }
+      ],
+      "margins": [
+        "transport single_case_23kg: 8.60 kg vs 23 kg limit",
+        "wheelbase 1565 mm vs case 900 mm"
+      ],
+      "deltas": [],
+      "kernels": [
+        "mission"
+      ],
+      "provenance_floor": "P0",
+      "details": {}
+    },
+    {
+      "id": "G12",
+      "name": "Compliance evidence",
+      "status": "PASS",
+      "requirement_ids": [],
+      "severity": "blocker",
+      "checks": [
+        {
+          "name": "requirements defined",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "29",
+          "limit": "> 0",
+          "margin": "",
+          "severity": "blocker",
+          "detail": "requirements are the traceability foundation"
+        },
+        {
+          "name": "mass ledger populated",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "33 items",
+          "limit": "> 0",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "component selections",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "10 selections",
+          "limit": ">= 4 (motor, esc, prop, battery)",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "design hash",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "sha256:558b56c3c602d761…",
+          "limit": "non-empty",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "operating points computed",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "hover + hot-high + max-cont",
+          "limit": "all key points",
+          "margin": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "electrical summary",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "present",
+          "limit": "harness synthesized",
+          "margin": "",
+          "severity": "warning",
+          "detail": ""
+        }
+      ],
+      "margins": [
+        "design hash sha256:558b56c3c602d761…",
+        "29 requirements, 10 selections, 33 mass items",
+        "generator droneforge/0.2.0"
+      ],
+      "deltas": [],
+      "kernels": [
+        "compiler"
       ],
       "provenance_floor": "P0",
       "details": {}

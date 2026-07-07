@@ -1,4 +1,10 @@
-"""L6 verification gates G1-G8 (§4.7, Appendix A).
+"""L6 verification gates G1-G12 (§4.7, Appendix A).
+
+G1-G8:  original physics and build gates.
+G9:     maintainability — assembly complexity, tool/fastener counts.
+G10:    environmental — temperature, altitude, gust bounds.
+G11:    operations — transport constraints vs vehicle envelope.
+G12:    compliance evidence — design record completeness.
 
 Every gate is deterministic, cites the kernels and the weakest provenance it
 consumed, and either passes with margins or fails with actionable deltas.
@@ -701,6 +707,321 @@ def g8_sitl(design: Design, db) -> GateResult:
     )
 
 
+# --- G9 ------------------------------------------------------------------
+
+
+def g9_maintainability(design: Design, db) -> GateResult:
+    from droneforge.templates import get_template
+    from droneforge.verify.recompute import rebuild_context
+
+    template = get_template(design.template)
+    ctx = rebuild_context(design, db)
+    fit = template.size(ctx, design.requirements, db)
+
+    graph = template.assembly_graph(fit, ctx)
+    parts = template.frame_parts(fit, ctx)
+
+    fasteners: set[str] = set()
+    tools: set[str] = set()
+    for step in graph:
+        for f in step.fasteners:
+            fasteners.add(f.split(" x")[0].strip())
+        for t in step.tools:
+            tools.add(t)
+    processes = sorted({p.process for p in parts})
+
+    checks, margins, deltas = [], [], []
+
+    n_steps = len(graph)
+    step_limit = 15
+    steps_ok = n_steps <= step_limit
+    checks.append(GateCheck(
+        name="assembly step count", passed=steps_ok, severity="warning",
+        measured=str(n_steps), limit=str(step_limit),
+        margin=f"{step_limit - n_steps:+d} steps",
+    ))
+    if not steps_ok:
+        deltas.append(f"assembly requires {n_steps} steps (target {step_limit})")
+
+    n_tools = len(tools)
+    tool_limit = 8
+    tools_ok = n_tools <= tool_limit
+    checks.append(GateCheck(
+        name="unique tool count", passed=tools_ok, severity="warning",
+        measured=str(n_tools), limit=str(tool_limit),
+        margin=f"{tool_limit - n_tools:+d}",
+    ))
+
+    n_fasts = len(fasteners)
+    fast_limit = 8
+    fast_ok = n_fasts <= fast_limit
+    checks.append(GateCheck(
+        name="unique fastener types", passed=fast_ok, severity="warning",
+        measured=str(n_fasts), limit=str(fast_limit),
+        margin=f"{fast_limit - n_fasts:+d}",
+    ))
+
+    n_proc = len(processes)
+    proc_limit = 4
+    proc_ok = n_proc <= proc_limit
+    checks.append(GateCheck(
+        name="manufacturing process diversity", passed=proc_ok,
+        severity="warning",
+        measured=f"{n_proc} ({', '.join(processes)})", limit=str(proc_limit),
+        margin=f"{proc_limit - n_proc:+d}",
+    ))
+
+    n_unique_parts = len({p.name for p in parts})
+    unique_limit = 10
+    unique_ok = n_unique_parts <= unique_limit
+    checks.append(GateCheck(
+        name="unique frame parts", passed=unique_ok, severity="warning",
+        measured=str(n_unique_parts), limit=str(unique_limit),
+        margin=f"{unique_limit - n_unique_parts:+d}",
+    ))
+
+    margins = [
+        f"{n_steps} assembly steps, {n_fasts} fastener types, {n_tools} tools",
+        f"{n_unique_parts} unique frame parts across {n_proc} process(es): {', '.join(processes)}",
+    ]
+    return _result(
+        "G9", "Maintainability", True, margins, [],
+        [f"templates.{design.template}"], "P0",
+        checks=checks,
+    )
+
+
+# --- G10 ------------------------------------------------------------------
+
+
+def g10_environmental(design: Design, db) -> GateResult:
+    reqs = design.requirements
+    t_lo = reqs.value("REQ-ENV-003").to("degC").magnitude
+    t_hi = reqs.get("REQ-ENV-003").value_hi
+    t_hi_c = t_hi.q.to("degC").magnitude if t_hi else 40.0
+
+    alt_m = design.mission.environment.altitude_max.q.to("m").magnitude
+    wind = design.mission.environment.wind.q.to("m/s").magnitude
+    gusts = (
+        design.mission.environment.gusts.q.to("m/s").magnitude
+        if design.mission.environment.gusts else wind * 1.5
+    )
+
+    checks, margins, deltas = [], [], []
+
+    LIPO_MIN_C = -20.0
+    LIPO_WARN_C = 0.0
+    LIPO_MAX_C = 60.0
+    batt_lo_ok = t_lo >= LIPO_MIN_C
+    checks.append(GateCheck(
+        name="battery temperature floor", requirement_ids=["REQ-ENV-003"],
+        passed=batt_lo_ok,
+        measured=f"{t_lo:.0f} C", limit=f"{LIPO_MIN_C:.0f} C (LiPo absolute)",
+        margin=f"{t_lo - LIPO_MIN_C:+.0f} C",
+    ))
+    if not batt_lo_ok:
+        deltas.append(
+            f"mission temp floor {t_lo:.0f} C below LiPo absolute minimum "
+            f"({LIPO_MIN_C:.0f} C): preheat, insulation, or chemistry change"
+        )
+    if batt_lo_ok and t_lo < LIPO_WARN_C:
+        checks.append(GateCheck(
+            name="battery cold derating", requirement_ids=["REQ-ENV-003"],
+            passed=True, severity="warning",
+            measured=f"{t_lo:.0f} C",
+            limit=f"{LIPO_WARN_C:.0f} C (capacity derating begins)",
+            margin=f"{t_lo - LIPO_WARN_C:+.0f} C",
+            detail="expect ~15% capacity loss and 2x IR below 0 C",
+        ))
+
+    batt_hi_ok = t_hi_c <= LIPO_MAX_C
+    checks.append(GateCheck(
+        name="battery temperature ceiling", requirement_ids=["REQ-ENV-003"],
+        passed=batt_hi_ok,
+        measured=f"{t_hi_c:.0f} C ambient", limit=f"{LIPO_MAX_C:.0f} C (LiPo safe)",
+        margin=f"{LIPO_MAX_C - t_hi_c:+.0f} C",
+    ))
+    if not batt_hi_ok:
+        deltas.append(
+            f"ambient {t_hi_c:.0f} C exceeds LiPo safe max ({LIPO_MAX_C:.0f} C)"
+        )
+
+    alt_limit = 5000.0
+    alt_ok = alt_m <= alt_limit
+    checks.append(GateCheck(
+        name="altitude ceiling", requirement_ids=["REQ-ENV-004"],
+        passed=alt_ok,
+        measured=f"{alt_m:.0f} m", limit=f"{alt_limit:.0f} m",
+        margin=f"{alt_limit - alt_m:+.0f} m",
+    ))
+    if not alt_ok:
+        deltas.append(
+            f"altitude {alt_m:.0f} m exceeds {alt_limit:.0f} m: density "
+            "demands may exceed available components"
+        )
+
+    gust_ratio = gusts / wind if wind > 0 else 1.5
+    gust_limit = 2.0
+    gust_ok = gust_ratio <= gust_limit
+    checks.append(GateCheck(
+        name="gust factor", requirement_ids=["REQ-ENV-001"],
+        passed=gust_ok, severity="warning",
+        measured=f"{gust_ratio:.2f} ({gusts:.0f}/{wind:.0f} m/s)",
+        limit=f"{gust_limit:.1f}",
+        margin=f"{gust_limit - gust_ratio:+.2f}",
+    ))
+
+    margins = [
+        f"temperature {t_lo:.0f}..{t_hi_c:.0f} C vs LiPo safe {LIPO_MIN_C:.0f}..{LIPO_MAX_C:.0f} C",
+        f"altitude {alt_m:.0f} m (limit {alt_limit:.0f} m)",
+        f"wind {wind:.0f} m/s, gusts {gusts:.0f} m/s (ratio {gust_ratio:.2f})",
+    ]
+    ok = not deltas
+    return _result(
+        "G10", "Environmental", ok, margins, deltas,
+        ["atmosphere"], "P0",
+        requirement_ids=["REQ-ENV-001", "REQ-ENV-003", "REQ-ENV-004"],
+        checks=checks,
+    )
+
+
+# --- G11 ------------------------------------------------------------------
+
+TRANSPORT_LIMITS = {
+    "none": (None, None),
+    "single_case_23kg": (23.0, 900.0),
+    "two_cases_23kg": (46.0, 900.0),
+}
+
+
+def g11_operations(design: Design) -> GateResult:
+    transport = design.mission.transport
+    mtow_kg = design.sizing.mtow.q.to("kg").magnitude
+    wheelbase_mm = design.template_params.get("wheelbase_mm", 0)
+    hub_radius_mm = design.template_params.get("hub_radius_mm", 0)
+    foldable = design.template_params.get("foldable", False)
+    packed_mm = (hub_radius_mm * 2 + 100) if foldable and hub_radius_mm else wheelbase_mm
+
+    checks, margins, deltas = [], [], []
+
+    mass_limit, dim_limit = TRANSPORT_LIMITS.get(transport, (None, None))
+    if mass_limit is not None:
+        mass_ok = mtow_kg <= mass_limit
+        checks.append(GateCheck(
+            name="transport mass", requirement_ids=["REQ-TRN-001"],
+            passed=mass_ok,
+            measured=f"{mtow_kg:.2f} kg", limit=f"{mass_limit:.0f} kg",
+            margin=f"{mass_limit - mtow_kg:+.1f} kg",
+        ))
+        if not mass_ok:
+            deltas.append(
+                f"MTOW {mtow_kg:.2f} kg exceeds {transport} limit "
+                f"({mass_limit:.0f} kg): lighten or split packing"
+            )
+        margins.append(
+            f"transport {transport}: {mtow_kg:.2f} kg vs {mass_limit:.0f} kg limit"
+        )
+
+    if dim_limit is not None and packed_mm:
+        dim_ok = packed_mm <= dim_limit
+        label = "folded" if foldable else "wheelbase"
+        checks.append(GateCheck(
+            name="transport dimensions", requirement_ids=["REQ-TRN-001"],
+            passed=dim_ok, severity="warning",
+            measured=f"{packed_mm:.0f} mm ({label})",
+            limit=f"{dim_limit:.0f} mm",
+            margin=f"{dim_limit - packed_mm:+.0f} mm",
+            detail="" if dim_ok else (
+                "folding booms or prop removal may resolve this" if not foldable
+                else "check folded envelope with props removed"
+            ),
+        ))
+        margins.append(
+            f"{label} {packed_mm:.0f} mm vs case {dim_limit:.0f} mm"
+        )
+
+    if transport == "none":
+        checks.append(GateCheck(
+            name="no transport constraint", passed=True, severity="warning",
+            measured="none specified", limit="—",
+            detail="consider specifying transport constraints for field deployment",
+        ))
+        margins.append("no transport constraint specified")
+
+    ok = not deltas
+    return _result(
+        "G11", "Operations & transport", ok, margins, deltas,
+        ["mission"], "P0",
+        requirement_ids=["REQ-TRN-001"] if mass_limit else [],
+        checks=checks,
+    )
+
+
+# --- G12 ------------------------------------------------------------------
+
+
+def g12_compliance(design: Design) -> GateResult:
+    checks, margins, deltas = [], [], []
+
+    n_reqs = len(design.requirements.requirements)
+    checks.append(GateCheck(
+        name="requirements defined", passed=n_reqs > 0,
+        measured=str(n_reqs), limit="> 0",
+        detail="requirements are the traceability foundation",
+    ))
+    margins.append(f"{n_reqs} requirements compiled")
+
+    has_mass_ledger = len(design.mass_ledger) > 0
+    checks.append(GateCheck(
+        name="mass ledger populated", passed=has_mass_ledger,
+        measured=f"{len(design.mass_ledger)} items",
+        limit="> 0",
+    ))
+
+    has_selections = len(design.selections) >= 4
+    checks.append(GateCheck(
+        name="component selections", passed=has_selections,
+        measured=f"{len(design.selections)} selections",
+        limit=">= 4 (motor, esc, prop, battery)",
+    ))
+
+    hash_ok = len(design.design_hash()) > 0
+    checks.append(GateCheck(
+        name="design hash", passed=hash_ok,
+        measured=design.design_hash()[:23] + "…", limit="non-empty",
+    ))
+
+    has_ops = design.sizing.hover is not None
+    checks.append(GateCheck(
+        name="operating points computed", passed=has_ops,
+        measured="hover + hot-high + max-cont" if has_ops else "missing",
+        limit="all key points",
+    ))
+
+    has_electrical = design.electrical is not None
+    checks.append(GateCheck(
+        name="electrical summary", passed=has_electrical, severity="warning",
+        measured="present" if has_electrical else "missing",
+        limit="harness synthesized",
+    ))
+
+    margins = [
+        f"design hash {design.design_hash()[:23]}…",
+        f"{n_reqs} requirements, {len(design.selections)} selections, "
+        f"{len(design.mass_ledger)} mass items",
+        f"generator {design.generator}",
+    ]
+    ok = all(c.passed for c in checks if c.severity == "blocker")
+    return _result(
+        "G12", "Compliance evidence", ok, margins, deltas,
+        ["compiler"], "P0",
+        checks=checks,
+    )
+
+
+# --- waiver application ---------------------------------------------------
+
+
 def _apply_waivers(result: GateResult, waivers) -> GateResult:
     """If all failing checks in a gate are covered by active waivers,
     flip the gate to PASS with severity='waived'."""
@@ -730,7 +1051,7 @@ def _apply_waivers(result: GateResult, waivers) -> GateResult:
 
 
 def run_gates(design: Design, db, on_result=None, waivers=None) -> GateReport:
-    """Run G1-G8 in order; `on_result(GateResult)` streams each as it lands.
+    """Run G1-G12 in order; `on_result(GateResult)` streams each as it lands.
     If `waivers` is a WaiverLog, active waivers flip covered FAILs to waived PASS."""
     runners = (
         lambda: g1_mass_cg(design),
@@ -741,6 +1062,10 @@ def run_gates(design: Design, db, on_result=None, waivers=None) -> GateReport:
         lambda: g6_harness_magnetics(design, db),
         lambda: g7_dfm(design, db),
         lambda: g8_sitl(design, db),
+        lambda: g9_maintainability(design, db),
+        lambda: g10_environmental(design, db),
+        lambda: g11_operations(design),
+        lambda: g12_compliance(design),
     )
     waiver_list = waivers.waivers if waivers else []
     results = []

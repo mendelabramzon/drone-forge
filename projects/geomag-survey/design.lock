@@ -1,10 +1,10 @@
 {
-  "design_hash": "sha256:f60de9ef8b9c8662934dbb66342d7150b367d6a352d31171342eaea9921ba907",
+  "design_hash": "sha256:0195a9fa5f4dd66e98f0436c2b7eab3adea6b289ee923dfd1c3c975c013ae410",
   "generator": "droneforge/0.2.0",
   "mission_hash": "sha256:b8350d59656cd88ac4d04de134f3e142d110a9a9d072e729af630936201dfa98",
   "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
   "template": "tube-hexa-heavy",
   "template_version": "0.1.0",
-  "created_utc": "2026-07-07T14:50:00+00:00",
+  "created_utc": "2026-07-07T15:11:44+00:00",
   "kernel_anchors": "geomag-h6"
 }

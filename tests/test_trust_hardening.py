@@ -445,7 +445,7 @@ def test_powerline_categories_and_gates(db):
     for g in report.results:
         if g.id != "G8":
             assert g.status == "PASS", f"Powerline {g.id} failed: {g.deltas}"
-    assert len(report.results) == 8
+    assert len(report.results) == 12
 
 
 # --- DB audit command ---------------------------------------------------
@@ -610,3 +610,82 @@ def test_db_migration_adds_columns(tmp_path):
     assert "calibration_date" in cols
     assert "calibration_ref" in cols
     assert "environment" in cols
+
+
+# --- G9-G12 new gates ---------------------------------------------------
+
+
+def test_g9_maintainability(db, geomag_design):
+    from droneforge.verify.gates import g9_maintainability
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    result = g9_maintainability(design, db)
+    assert result.status == "PASS"
+    assert result.id == "G9"
+    assert len(result.checks) >= 4
+    for c in result.checks:
+        assert c.severity == "warning"
+    step_check = next(c for c in result.checks if c.name == "assembly step count")
+    assert step_check.measured.isdigit()
+
+
+def test_g10_environmental(db, geomag_design):
+    from droneforge.verify.gates import g10_environmental
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    result = g10_environmental(design, db)
+    assert result.status == "PASS"
+    assert result.id == "G10"
+    assert "REQ-ENV-003" in result.requirement_ids
+    temp_check = next(c for c in result.checks if c.name == "battery temperature floor")
+    assert temp_check.passed
+    alt_check = next(c for c in result.checks if c.name == "altitude ceiling")
+    assert alt_check.passed
+
+
+def test_g11_operations(db, geomag_design):
+    from droneforge.verify.gates import g11_operations
+
+    design = geomag_design
+    result = g11_operations(design)
+    assert result.status == "PASS"
+    assert result.id == "G11"
+    mass_check = next(c for c in result.checks if c.name == "transport mass")
+    assert mass_check.passed
+
+
+def test_g12_compliance(db, geomag_design):
+    from droneforge.verify.gates import g12_compliance
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    result = g12_compliance(design)
+    assert result.status == "PASS"
+    assert result.id == "G12"
+    assert len(result.checks) >= 5
+    reqs_check = next(c for c in result.checks if c.name == "requirements defined")
+    assert reqs_check.passed
+    hash_check = next(c for c in result.checks if c.name == "design hash")
+    assert hash_check.passed
+
+
+def test_new_gates_in_full_report(db, geomag_design):
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    report = run_gates(design, db)
+    gate_ids = [g.id for g in report.results]
+    assert "G9" in gate_ids
+    assert "G10" in gate_ids
+    assert "G11" in gate_ids
+    assert "G12" in gate_ids
+    assert report.ok

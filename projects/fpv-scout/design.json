@@ -551,7 +551,8 @@
     "hub_radius_mm": 45.0,
     "gear_height_mm": 40.0,
     "material": "CF-PETG",
-    "wheelbase_mm": 201.5
+    "wheelbase_mm": 201.5,
+    "foldable": 0.0
   },
   "selections": [
     {
