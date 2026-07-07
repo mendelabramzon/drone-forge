@@ -2,17 +2,74 @@
 
 Complements the design report's measured-results section with a dedicated
 artifact that includes provenance burn-down, per-rig correlation tables,
-delta bar charts (inline SVG), and upgrade audit trail.
+delta bar charts (inline SVG), upgrade audit trail, and accuracy trend.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from droneforge.artifacts.common import html_page, table, write_text
 from droneforge.core.design import Design
 from droneforge.core.testlog import TestLog
 from droneforge.verify.recompute import audit_provenance
+
+
+@dataclass
+class AccuracySnapshot:
+    """One accuracy measurement from a single testlog entry."""
+    recorded_utc: str
+    card_id: str
+    n_axes: int
+    mean_abs_error_pct: float
+    max_abs_error_pct: float
+    all_in_band: bool
+    rig: str
+
+
+def accuracy_trend(log: TestLog, design_hash: str | None = None) -> list[AccuracySnapshot]:
+    """Compute per-entry accuracy snapshots from the testlog.
+
+    Returns snapshots in chronological order (append order). If design_hash
+    is given, only entries for that design are included.
+    """
+    snapshots: list[AccuracySnapshot] = []
+    for entry in log.entries:
+        if design_hash and entry.design_hash != design_hash:
+            continue
+        if not entry.correlation:
+            continue
+        errors = [abs(c.delta_pct) for c in entry.correlation]
+        snapshots.append(AccuracySnapshot(
+            recorded_utc=entry.recorded_utc,
+            card_id=entry.card_id,
+            n_axes=len(errors),
+            mean_abs_error_pct=round(sum(errors) / len(errors), 2),
+            max_abs_error_pct=round(max(errors), 2),
+            all_in_band=all(c.ok for c in entry.correlation),
+            rig=entry.rig,
+        ))
+    return snapshots
+
+
+def check_regression(snapshots: list[AccuracySnapshot]) -> str | None:
+    """Warn if the latest entry regressed accuracy vs the historical mean.
+
+    Returns a warning string, or None if no regression detected.
+    """
+    if len(snapshots) < 2:
+        return None
+    prior = snapshots[:-1]
+    latest = snapshots[-1]
+    prior_mean = sum(s.mean_abs_error_pct for s in prior) / len(prior)
+    if latest.mean_abs_error_pct > prior_mean * 1.5 and latest.mean_abs_error_pct > 5.0:
+        return (
+            f"accuracy regression: latest {latest.card_id} MAE "
+            f"{latest.mean_abs_error_pct:.1f}% vs historical "
+            f"{prior_mean:.1f}% (>{prior_mean * 1.5:.1f}% threshold)"
+        )
+    return None
 
 
 def _bar_chart_svg(axes: list[dict], width: int = 700, bar_h: int = 22) -> str:
@@ -156,6 +213,36 @@ def build_correlation_report(
         body_parts.append(
             "<h2>Correlation axes</h2>"
             "<p class='small'>No bench/flight data yet — run test cards to populate.</p>"
+        )
+
+    snapshots = accuracy_trend(testlog, design.design_hash())
+    if snapshots:
+        from droneforge.artifacts.charts import accuracy_trend_svg
+        trend_chart = accuracy_trend_svg(snapshots)
+        regression = check_regression(snapshots)
+        trend_rows = [
+            [s.recorded_utc[:19], s.card_id, s.rig, str(s.n_axes),
+             f"{s.mean_abs_error_pct:.1f}%", f"{s.max_abs_error_pct:.1f}%",
+             "<span class='pass'>yes</span>" if s.all_in_band
+             else "<span class='fail'>no</span>"]
+            for s in snapshots
+        ]
+        trend_cls = ["" if s.all_in_band else "p0" for s in snapshots]
+        body_parts += [
+            "<h2>Accuracy trend</h2>",
+            "<p class='small'>Mean absolute prediction error per test entry. "
+            "Decreasing trend = model improving with bench data. "
+            "Out-of-band entries are circled in red.</p>",
+        ]
+        if regression:
+            body_parts.append(
+                f"<p class='p0' style='padding:6px'><b>Warning:</b> {regression}</p>"
+            )
+        if trend_chart:
+            body_parts.append(trend_chart)
+        body_parts.append(
+            table(["Time", "Card", "Rig", "Axes", "MAE", "Max |Δ|", "In band"],
+                  trend_rows, trend_cls)
         )
 
     # P0 hotspots

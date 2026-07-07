@@ -1,4 +1,5 @@
-"""Trade study SVG charts: Pareto scatter, sensitivity tornado, scenario bars.
+"""Trade study SVG charts: Pareto scatter, sensitivity tornado, scenario bars,
+margin waterfall.
 
 All output is self-contained inline SVG suitable for embedding in the design
 report or saving as standalone files.  No external dependencies.
@@ -14,6 +15,8 @@ from droneforge.artifacts.common import write_text
 from droneforge.search.engine import Candidate, SearchResult
 from droneforge.search.scenarios import ScenarioResult
 from droneforge.search.sensitivity import SensitivityResult
+
+G0 = 9.80665
 
 
 # ── palette ────────────────────────────────────────────────────────────
@@ -495,6 +498,336 @@ def mass_donut_svg(
     return "\n".join(parts)
 
 
+# ── 5. Margin waterfall ──────────────────────────────────────────────
+
+@dataclass
+class DesignMargin:
+    name: str
+    measured: float
+    limit: float
+    margin_pct: float
+    unit: str
+
+
+def compute_margins(design, db) -> list[DesignMargin]:
+    """Extract key design margins from design object + component DB."""
+    from droneforge.core.units import qty
+    from droneforge.kernels import powertrain
+
+    reqs = design.requirements
+    s = design.sizing
+    margins: list[DesignMargin] = []
+
+    motor = db.get(design.selection("motor").component_id)
+    prop = db.get(design.selection("prop").component_id)
+    battery = db.get(design.selection("battery").component_id)
+    esc = db.get(design.selection("esc").component_id)
+    series = design.selection("battery").qty
+
+    tmax = powertrain.max_thrust_at_voltage(
+        rho=s.rho_design.q, prop_diameter=prop.diameter.q,
+        c_t=prop.c_t, c_p=prop.c_p, kv=motor.kv.q, r_phase=motor.r_phase.q,
+        i0=motor.i0.q, bus_voltage=qty(battery.v_nominal * series, "V"),
+        max_current=motor.max_current.q, max_power=motor.max_power.q,
+    ).magnitude
+
+    t_hover = s.hover_hot_high.thrust_per_rotor.q.to("N").magnitude
+    throttle = t_hover / tmax
+    throttle_max = float(reqs.value("REQ-PWR-001"))
+    margins.append(DesignMargin(
+        "Hover throttle", throttle, throttle_max,
+        (throttle_max - throttle) / throttle_max * 100, "",
+    ))
+
+    ratio = tmax / t_hover
+    ratio_min = float(reqs.value("REQ-PWR-002"))
+    margins.append(DesignMargin(
+        "Thrust ratio", ratio, ratio_min,
+        (ratio - ratio_min) / ratio_min * 100, ":1",
+    ))
+
+    endurance = s.endurance.q.to("min").magnitude
+    endurance_req = reqs.value("REQ-PRF-001").to("min").magnitude
+    margins.append(DesignMargin(
+        "Endurance", endurance, endurance_req,
+        (endurance - endurance_req) / endurance_req * 100, "min",
+    ))
+
+    mtow = s.mtow.q.to("kg").magnitude
+    mtow_cap = reqs.value("REQ-MAS-001").to("kg").magnitude
+    margins.append(DesignMargin(
+        "MTOW", mtow, mtow_cap,
+        (mtow_cap - mtow) / mtow_cap * 100, "kg",
+    ))
+
+    tip = s.tip_speed.q.to("m/s").magnitude
+    tip_max = reqs.value("REQ-PWR-009").to("m/s").magnitude
+    margins.append(DesignMargin(
+        "Tip speed", tip, tip_max,
+        (tip_max - tip) / tip_max * 100, "m/s",
+    ))
+
+    c_rate = s.hover_hot_high.c_rate
+    c_rate_cont = battery.c_rate_cont
+    c_margin = c_rate_cont / c_rate if c_rate > 0 else 99.0
+    c_margin_min = float(reqs.value("REQ-PWR-008"))
+    margins.append(DesignMargin(
+        "C-rate headroom", c_margin, c_margin_min,
+        (c_margin - c_margin_min) / c_margin_min * 100, "x",
+    ))
+
+    esc_factor = float(reqs.value("REQ-ELC-001"))
+    esc_cont = esc.cont_current.q.to("A").magnitude
+    i_motor_max = s.max_continuous.motor_current.q.to("A").magnitude
+    esc_needed = esc_factor * i_motor_max
+    margins.append(DesignMargin(
+        "ESC current", esc_cont, esc_needed,
+        (esc_cont - esc_needed) / esc_needed * 100, "A",
+    ))
+
+    if s.n_rotors >= 6:
+        mo_frac = mtow * G0 / (s.n_rotors - 1) / tmax
+        mo_max = float(reqs.value("REQ-PWR-007"))
+        margins.append(DesignMargin(
+            "Motor-out", mo_frac, mo_max,
+            (mo_max - mo_frac) / mo_max * 100, "",
+        ))
+
+    margins.sort(key=lambda m: m.margin_pct)
+    return margins
+
+
+def margin_waterfall_svg(
+    margins: list[DesignMargin],
+    width: int = 640,
+    height: int | None = None,
+) -> str:
+    """Horizontal bar chart showing each design margin, tightest first."""
+    if not margins:
+        return ""
+
+    row_h = 44
+    pad_l, pad_r, pad_t, pad_b = 150, 60, 32, 36
+    if height is None:
+        height = pad_t + pad_b + len(margins) * row_h
+
+    all_vals = [m.margin_pct for m in margins]
+    x_lo = min(0.0, min(all_vals) * 1.15 - 2)
+    x_hi = max(all_vals) * 1.15 + 5
+
+    chart_w = width - pad_l - pad_r
+
+    def sx(v: float) -> float:
+        return pad_l + (v - x_lo) / (x_hi - x_lo) * chart_w if x_hi > x_lo else pad_l
+
+    parts = [
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
+        f"font-family='-apple-system,sans-serif'>",
+        f"<rect width='{width}' height='{height}' fill='{_BG}'/>",
+    ]
+
+    x_ticks = _nice_ticks(x_lo, x_hi, 7)
+    if x_ticks:
+        x_lo = min(x_lo, x_ticks[0])
+        x_hi = max(x_hi, x_ticks[-1])
+
+    for t in x_ticks:
+        px = sx(t)
+        parts.append(
+            f"<line x1='{px:.1f}' y1='{pad_t}' x2='{px:.1f}' "
+            f"y2='{height - pad_b}' stroke='{_GRID}' stroke-width='1'/>"
+        )
+        parts.append(
+            f"<text x='{px:.1f}' y='{height - pad_b + 16}' text-anchor='middle' "
+            f"font-size='11' fill='{_MUTED}'>{_fmt(t, 0)}%</text>"
+        )
+
+    zero_x = sx(0)
+    parts.append(
+        f"<line x1='{zero_x:.1f}' y1='{pad_t - 4}' x2='{zero_x:.1f}' "
+        f"y2='{height - pad_b}' stroke='{_AXIS}' stroke-width='1.5' "
+        "stroke-dasharray='5 3'/>"
+    )
+    parts.append(
+        f"<text x='{zero_x:.1f}' y='{pad_t - 8}' text-anchor='middle' "
+        f"font-size='10' fill='{_TEXT}' font-weight='600'>limit</text>"
+    )
+
+    bar_h = row_h * 0.5
+    for i, m in enumerate(margins):
+        cy = pad_t + i * row_h + row_h / 2
+
+        if m.margin_pct < 10:
+            color = _RED
+        elif m.margin_pct < 25:
+            color = _AMBER
+        else:
+            color = _GREEN
+
+        if m.margin_pct >= 0:
+            x1 = sx(0)
+            x2 = sx(m.margin_pct)
+        else:
+            x1 = sx(m.margin_pct)
+            x2 = sx(0)
+        bar_w = max(x2 - x1, 1)
+
+        parts.append(
+            f"<rect x='{x1:.1f}' y='{cy - bar_h / 2:.1f}' "
+            f"width='{bar_w:.1f}' height='{bar_h:.1f}' "
+            f"rx='3' fill='{color}' fill-opacity='0.75'/>"
+        )
+
+        parts.append(
+            f"<text x='{pad_l - 8}' y='{cy + 1:.1f}' text-anchor='end' "
+            f"font-size='12' fill='{_TEXT}'>{_esc(m.name)}</text>"
+        )
+        detail = f"{_fmt(m.measured, 1)}"
+        if m.unit:
+            detail += f" {m.unit}"
+        detail += f" / {_fmt(m.limit, 1)}"
+        if m.unit:
+            detail += f" {m.unit}"
+        parts.append(
+            f"<text x='{pad_l - 8}' y='{cy + 13:.1f}' text-anchor='end' "
+            f"font-size='9' fill='{_MUTED}'>{_esc(detail)}</text>"
+        )
+
+        val_x = max(x1, x2) + 4
+        parts.append(
+            f"<text x='{val_x:.1f}' y='{cy + 4:.1f}' text-anchor='start' "
+            f"font-size='11' fill='{color}' font-weight='600'>"
+            f"{m.margin_pct:+.0f}%</text>"
+        )
+
+    parts.append(
+        f"<text x='{pad_l + chart_w // 2}' y='{height - 4}' "
+        f"text-anchor='middle' font-size='12' fill='{_TEXT}'>Margin (%)</text>"
+    )
+
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+# ── 6. Accuracy trend ────────────────────────────────────────────────
+
+_CARD_COLORS = {
+    "B1": _BLUE, "B2": _TEAL, "B3": _GREEN,
+    "E1": _AMBER, "E2": _ORANGE,
+    "F1": _RED, "F2": "#7c3aed", "F3": "#0ea5e9",
+}
+
+
+def accuracy_trend_svg(
+    snapshots: list,
+    width: int = 640,
+    height: int = 300,
+) -> str:
+    """Scatter chart showing mean absolute prediction error over time."""
+    if not snapshots:
+        return ""
+
+    pad_l, pad_r, pad_t, pad_b = 56, 24, 28, 56
+    pw = width - pad_l - pad_r
+    ph = height - pad_t - pad_b
+
+    vals = [s.mean_abs_error_pct for s in snapshots]
+    y_hi = max(vals) * 1.2 + 1
+    y_lo = 0.0
+    n = len(snapshots)
+
+    def sx(i: int) -> float:
+        return pad_l + (i / max(n - 1, 1)) * pw
+
+    def sy(v: float) -> float:
+        return pad_t + ph - (v - y_lo) / (y_hi - y_lo) * ph if y_hi > y_lo else pad_t + ph / 2
+
+    parts = [
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
+        f"font-family='-apple-system,sans-serif'>",
+        f"<rect width='{width}' height='{height}' fill='{_BG}'/>",
+    ]
+
+    y_ticks = _nice_ticks(y_lo, y_hi, 5)
+    if y_ticks:
+        y_hi = max(y_hi, y_ticks[-1])
+    for t in y_ticks:
+        py = sy(t)
+        parts.append(
+            f"<line x1='{pad_l}' y1='{py:.1f}' x2='{pad_l + pw}' "
+            f"y2='{py:.1f}' stroke='{_GRID}' stroke-width='1'/>"
+        )
+        parts.append(
+            f"<text x='{pad_l - 6}' y='{py + 4:.1f}' text-anchor='end' "
+            f"font-size='11' fill='{_MUTED}'>{_fmt(t)}%</text>"
+        )
+
+    parts.append(
+        f"<line x1='{pad_l}' y1='{pad_t + ph}' x2='{pad_l + pw}' "
+        f"y2='{pad_t + ph}' stroke='{_AXIS}' stroke-width='1.5'/>"
+    )
+    parts.append(
+        f"<line x1='{pad_l}' y1='{pad_t}' x2='{pad_l}' "
+        f"y2='{pad_t + ph}' stroke='{_AXIS}' stroke-width='1.5'/>"
+    )
+
+    if n > 1:
+        path_d = " ".join(
+            f"{'M' if i == 0 else 'L'}{sx(i):.1f},{sy(snapshots[i].mean_abs_error_pct):.1f}"
+            for i in range(n)
+        )
+        parts.append(
+            f"<path d='{path_d}' fill='none' stroke='{_MUTED}' "
+            f"stroke-width='1.5' stroke-dasharray='4 2'/>"
+        )
+
+    for i, s in enumerate(snapshots):
+        cx, cy = sx(i), sy(s.mean_abs_error_pct)
+        color = _CARD_COLORS.get(s.card_id, _MUTED)
+        r = 5 if s.all_in_band else 6
+        stroke = "" if s.all_in_band else f" stroke='{_RED}' stroke-width='2'"
+        parts.append(
+            f"<circle cx='{cx:.1f}' cy='{cy:.1f}' r='{r}' "
+            f"fill='{color}' fill-opacity='0.8'{stroke}/>"
+        )
+
+    for i, s in enumerate(snapshots):
+        cx = sx(i)
+        label = s.recorded_utc[:10] if len(s.recorded_utc) >= 10 else s.recorded_utc
+        parts.append(
+            f"<text x='{cx:.1f}' y='{pad_t + ph + 16}' text-anchor='middle' "
+            f"font-size='9' fill='{_MUTED}' "
+            f"transform='rotate(30 {cx:.1f} {pad_t + ph + 16})'>{_esc(label)}</text>"
+        )
+
+    parts.append(
+        f"<text x='14' y='{pad_t + ph // 2}' text-anchor='middle' "
+        f"font-size='12' fill='{_TEXT}' "
+        f"transform='rotate(-90 14 {pad_t + ph // 2})'>Mean |Δ| (%)</text>"
+    )
+
+    legend_x = pad_l + 4
+    legend_y = pad_t + 4
+    seen: set[str] = set()
+    for s in snapshots:
+        if s.card_id in seen:
+            continue
+        seen.add(s.card_id)
+        color = _CARD_COLORS.get(s.card_id, _MUTED)
+        parts.append(
+            f"<circle cx='{legend_x + 5}' cy='{legend_y + 5}' r='4' "
+            f"fill='{color}' fill-opacity='0.8'/>"
+        )
+        parts.append(
+            f"<text x='{legend_x + 14}' y='{legend_y + 9}' "
+            f"font-size='10' fill='{_TEXT}'>{_esc(s.card_id)}</text>"
+        )
+        legend_x += 42
+
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
 # ── build trade study charts into artifact dir ─────────────────────────
 
 def build_trade_charts(
@@ -503,6 +836,7 @@ def build_trade_charts(
     scenarios: list[ScenarioResult] | None,
     design,
     out_dir: Path,
+    db=None,
 ) -> list[Path]:
     charts_dir = out_dir / "report" / "charts"
     charts_dir.mkdir(parents=True, exist_ok=True)
@@ -544,5 +878,13 @@ def build_trade_charts(
         p = charts_dir / "scenario_endurance.svg"
         write_text(p, svg)
         files.append(p)
+
+    if db is not None:
+        margins = compute_margins(design, db)
+        svg = margin_waterfall_svg(margins)
+        if svg:
+            p = charts_dir / "margin_waterfall.svg"
+            write_text(p, svg)
+            files.append(p)
 
     return files

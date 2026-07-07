@@ -178,6 +178,14 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
                 margin_cls.append("")
     margin_rows.sort(key=lambda r: r[4])
 
+    margin_chart_svg = ""
+    try:
+        from droneforge.artifacts.charts import compute_margins, margin_waterfall_svg
+        design_margins = compute_margins(design, db)
+        margin_chart_svg = margin_waterfall_svg(design_margins)
+    except Exception:
+        pass
+
     trade_section = ""
     if search_result or sensitivity or scenarios:
         from droneforge.artifacts.charts import (
@@ -244,6 +252,7 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         + "<p class='small'>All passing gate checks sorted by tightest margin "
         "first. The tightest margins are the design's weakest links and "
         "should be priorities for bench validation.</p>"
+        + (margin_chart_svg if margin_chart_svg else "")
         + table(["Gate", "Check", "Measured", "Limit", "Margin", "Requirement"],
                 margin_rows, margin_cls)
         + trade_section

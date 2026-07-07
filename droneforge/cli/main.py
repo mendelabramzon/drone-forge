@@ -1235,6 +1235,70 @@ def correlation(
 
 
 @app.command()
+def trend(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Accuracy trend: prediction error over time across test entries."""
+    from droneforge.artifacts.correlation import (
+        accuracy_trend,
+        check_regression,
+    )
+    from droneforge.core.testlog import TestLog
+
+    design = _load_design(project)
+    testlog = TestLog.load(project)
+    snapshots = accuracy_trend(testlog, design.design_hash())
+
+    if as_json:
+        print(json.dumps([{
+            "recorded_utc": s.recorded_utc,
+            "card_id": s.card_id,
+            "rig": s.rig,
+            "n_axes": s.n_axes,
+            "mean_abs_error_pct": s.mean_abs_error_pct,
+            "max_abs_error_pct": s.max_abs_error_pct,
+            "all_in_band": s.all_in_band,
+        } for s in snapshots], indent=2))
+        return
+
+    if not snapshots:
+        console.print("[dim]no correlation data yet — ingest test data to populate[/dim]")
+        return
+
+    console.print(f"[bold]accuracy trend ({len(snapshots)} entries)[/bold]\n")
+    t = Table()
+    for col in ("Time", "Card", "Rig", "Axes", "MAE", "Max |Δ|", "In band"):
+        t.add_column(col)
+    for s in snapshots:
+        band_str = "[green]yes[/green]" if s.all_in_band else "[red]no[/red]"
+        t.add_row(
+            s.recorded_utc[:19], s.card_id, s.rig, str(s.n_axes),
+            f"{s.mean_abs_error_pct:.1f}%", f"{s.max_abs_error_pct:.1f}%",
+            band_str,
+        )
+    console.print(t)
+
+    if len(snapshots) >= 2:
+        first = snapshots[0].mean_abs_error_pct
+        last = snapshots[-1].mean_abs_error_pct
+        delta = last - first
+        if delta < 0:
+            console.print(f"  [green]improving: MAE {first:.1f}% → {last:.1f}% "
+                          f"({delta:+.1f}%)[/green]")
+        elif delta > 0:
+            console.print(f"  [yellow]worsening: MAE {first:.1f}% → {last:.1f}% "
+                          f"({delta:+.1f}%)[/yellow]")
+        else:
+            console.print(f"  [dim]stable: MAE {last:.1f}%[/dim]")
+
+    regression = check_regression(snapshots)
+    if regression:
+        console.print(f"\n  [red bold]{regression}[/red bold]")
+
+
+@app.command()
 def diff(
     project: Path,
     other: Path = typer.Argument(..., help="second project or design.json to compare"),
@@ -1783,7 +1847,7 @@ def charts(
         scenarios = run_scenarios(cdb, mission, policy=policy)
 
     out = project / "out"
-    files = build_trade_charts(res, sr, scenarios, design, out)
+    files = build_trade_charts(res, sr, scenarios, design, out, db=cdb)
     console.print(f"[green]{len(files)} charts[/green] -> {out}/report/charts/")
     for f in files:
         console.print(f"  {f.relative_to(project)}")
