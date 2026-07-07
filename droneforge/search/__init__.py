@@ -1,3 +1,3 @@
-from droneforge.search.engine import SearchResult, run_search
+from droneforge.search.engine import SELECTION_POLICIES, SearchResult, run_search
 
-__all__ = ["SearchResult", "run_search"]
+__all__ = ["SELECTION_POLICIES", "SearchResult", "run_search"]

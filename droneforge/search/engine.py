@@ -133,11 +133,21 @@ def _reserve_time_min(reqs: RequirementSet) -> float:
     return reqs.value("REQ-PWR-004").to("min").magnitude
 
 
+SELECTION_POLICIES = {
+    "max_endurance": lambda c: (c.endurance_min, -c.cost_usd, -c.mtow_kg),
+    "lowest_mass": lambda c: (-c.mtow_kg, c.endurance_min, -c.cost_usd),
+    "lowest_cost": lambda c: (-c.cost_usd, c.endurance_min, -c.mtow_kg),
+    "highest_margin": lambda c: (c.thrust_ratio, -c.hover_throttle, c.endurance_min),
+    "highest_efficiency": lambda c: (c.hover_eff_gfw, c.endurance_min, -c.cost_usd),
+}
+
+
 def run_search(
     db,
     mission: MissionSpec,
     reqs: RequirementSet,
     pick: str | None = None,
+    policy: str = "max_endurance",
 ) -> SearchResult:
     rho_design = float(reqs.value("REQ-ENV-004").magnitude)
     rho_sl = atmosphere.RHO_SL
@@ -236,9 +246,13 @@ def run_search(
             raise KeyError(f"--pick '{pick}' does not match any candidate key")
         chosen = matches[0]
     elif pareto:
-        chosen = max(
-            pareto, key=lambda c: (c.endurance_min, -c.cost_usd, -c.mtow_kg)
-        )
+        key_fn = SELECTION_POLICIES.get(policy)
+        if key_fn is None:
+            raise ValueError(
+                f"unknown policy '{policy}'; available: "
+                + ", ".join(SELECTION_POLICIES)
+            )
+        chosen = max(pareto, key=key_fn)
 
     detail = details.get(chosen.key()) if chosen else None
     return SearchResult(candidates=candidates, pareto=pareto, detail=detail)

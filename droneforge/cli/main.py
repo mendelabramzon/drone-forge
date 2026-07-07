@@ -157,6 +157,10 @@ def _candidate_key(design) -> str:
 def compile(  # noqa: A001
     project: Path,
     pick: str = typer.Option(None, help="candidate key to select instead of the policy"),
+    policy: str = typer.Option(
+        "max_endurance", "--policy",
+        help="selection policy: max_endurance, lowest_mass, lowest_cost, highest_margin, highest_efficiency",
+    ),
     keep_selections: bool = typer.Option(
         False, "--keep-selections",
         help="pin the previous design's hardware through the search",
@@ -193,10 +197,10 @@ def compile(  # noqa: A001
 
     try:
         if quiet:
-            res = run_search(cdb, mission, reqs, pick=pick)
+            res = run_search(cdb, mission, reqs, pick=pick, policy=policy)
         else:
             with console.status("[bold]enumerating and sizing candidates…[/bold]"):
-                res = run_search(cdb, mission, reqs, pick=pick)
+                res = run_search(cdb, mission, reqs, pick=pick, policy=policy)
     except KeyError as e:
         _fail(f"{e.args[0]} — `df compile {project}` (no --pick) lists the keys")
     feasible = [c for c in res.candidates if c.feasible]
@@ -1518,6 +1522,234 @@ def requirements_report(
         f"[green]{verified}[/green] verified by gates, "
         f"[yellow]{total - verified}[/yellow] not yet gate-verified"
     )
+
+
+@app.command()
+def sensitivity(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Sensitivity analysis: how do outputs change when inputs are perturbed?"""
+    from droneforge.compiler import compile_requirements
+    from droneforge.search import run_search
+    from droneforge.search.sensitivity import run_sensitivity
+
+    cdb = _open_db(db)
+    mission = _load_mission(project)
+    reqs = compile_requirements(mission)
+
+    with console.status("[bold]running baseline search…[/bold]"):
+        res = run_search(cdb, mission, reqs)
+    if res.detail is None:
+        _fail("no feasible baseline — run df compile first to debug")
+
+    with console.status("[bold]sweeping sensitivity axes…[/bold]"):
+        sr = run_sensitivity(res.detail, mission, reqs, cdb)
+
+    if as_json:
+        out = []
+        for axis in sr.axes:
+            out.append({
+                "name": axis.name, "unit": axis.unit, "nominal": axis.nominal,
+                "deltas": axis.deltas,
+                "endurance_min": axis.endurance_min,
+                "hover_throttle": axis.hover_throttle,
+                "thrust_ratio": axis.thrust_ratio,
+                "mtow_kg": axis.mtow_kg,
+            })
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return
+
+    for axis in sr.axes:
+        console.print(f"\n[bold]{axis.name}[/bold] ({axis.unit}, nominal={axis.nominal:.3g})")
+        t = Table()
+        t.add_column("value")
+        t.add_column("endurance", justify="right")
+        t.add_column("throttle", justify="right")
+        t.add_column("thrust ratio", justify="right")
+        t.add_column("MTOW", justify="right")
+        for i, delta in enumerate(axis.deltas):
+            is_nom = abs(delta - axis.nominal) < 1e-6
+            if axis.name in ("payload_mass_kg", "air_density_kg_m3"):
+                val_str = f"{delta:.3g}"
+            else:
+                val_str = f"{delta:.2g}"
+            e = axis.endurance_min[i]
+            thr = axis.hover_throttle[i]
+            rat = axis.thrust_ratio[i]
+            mtow = axis.mtow_kg[i]
+            marker = " ◄" if is_nom else ""
+            e_color = "green" if e > 0 else "red"
+            thr_color = "green" if thr < 0.55 else ("yellow" if thr < 0.65 else "red")
+            t.add_row(
+                f"{val_str}{marker}",
+                f"[{e_color}]{e:.1f} min[/{e_color}]",
+                f"[{thr_color}]{thr:.0%}[/{thr_color}]",
+                f"{rat:.2f}",
+                f"{mtow:.2f} kg",
+            )
+        console.print(t)
+
+
+@app.command()
+def scenarios(
+    project: Path,
+    names: str = typer.Option("", "--names", help="comma-separated scenario names (default: all)"),
+    policy: str = typer.Option("max_endurance", "--policy"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Run the design under off-nominal conditions: hot-high, cold battery, max payload, etc."""
+    from droneforge.search.scenarios import run_scenarios
+
+    cdb = _open_db(db)
+    mission = _load_mission(project)
+    name_list = [n.strip() for n in names.split(",") if n.strip()] or None
+    pick = None
+    design_path = project / "design.json"
+    if design_path.exists():
+        prev = _load_design(project)
+        pick = _candidate_key(prev)
+
+    with console.status("[bold]running scenarios…[/bold]"):
+        results = run_scenarios(cdb, mission, pick=pick, scenario_names=name_list, policy=policy)
+
+    if as_json:
+        out = []
+        for sr in results:
+            entry = {
+                "name": sr.name, "description": sr.description,
+                "feasible": sr.feasible, "total": sr.total,
+            }
+            if sr.winner:
+                entry["winner"] = {
+                    "key": sr.winner.key(),
+                    "mtow_kg": sr.winner.mtow_kg,
+                    "endurance_min": sr.winner.endurance_min,
+                    "hover_throttle": sr.winner.hover_throttle,
+                    "cost_usd": sr.winner.cost_usd,
+                }
+            else:
+                entry["fail_reasons"] = sr.fail_reasons
+            out.append(entry)
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return
+
+    console.print(f"[bold]scenario comparison[/bold] (policy: {policy})\n")
+    t = Table()
+    t.add_column("Scenario")
+    t.add_column("Status")
+    t.add_column("MTOW", justify="right")
+    t.add_column("Endurance", justify="right")
+    t.add_column("Throttle", justify="right")
+    t.add_column("Cost", justify="right")
+    t.add_column("Feasible", justify="right")
+
+    for sr in results:
+        if sr.winner:
+            w = sr.winner
+            t.add_row(
+                f"[bold]{sr.name}[/bold]",
+                "[green]PASS[/green]",
+                f"{w.mtow_kg:.2f} kg",
+                f"{w.endurance_min:.1f} min",
+                f"{w.hover_throttle:.0%}",
+                f"${w.cost_usd:,.0f}",
+                f"{sr.feasible}/{sr.total}",
+            )
+        else:
+            t.add_row(
+                f"[bold]{sr.name}[/bold]",
+                "[red]FAIL[/red]",
+                "—", "—", "—", "—",
+                f"0/{sr.total}",
+            )
+    console.print(t)
+
+    fails = [sr for sr in results if not sr.winner]
+    if fails:
+        console.print()
+        for sr in fails:
+            console.print(f"[red]{sr.name}[/red]: {sr.description}")
+            for reason in sr.fail_reasons[:3]:
+                console.print(f"  [yellow]• {reason}[/yellow]")
+
+
+@app.command()
+def rejected(
+    project: Path,
+    limit: int = typer.Option(20, "--limit", "-n", help="number of candidates to show"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Why rejected: actionable deltas for infeasible candidates."""
+    from collections import Counter
+
+    from droneforge.compiler import compile_requirements
+    from droneforge.search import run_search
+
+    cdb = _open_db(db)
+    mission = _load_mission(project)
+    reqs = compile_requirements(mission)
+
+    with console.status("[bold]enumerating candidates…[/bold]"):
+        res = run_search(cdb, mission, reqs)
+
+    failed = [c for c in res.candidates if not c.feasible and c.fail_reasons]
+
+    blocker_counts = Counter(r for c in failed for r in c.fail_reasons)
+    near_misses = sorted(
+        [c for c in failed if len(c.fail_reasons) == 1],
+        key=lambda c: c.endurance_min, reverse=True,
+    )
+
+    if as_json:
+        print(json.dumps({
+            "total": len(res.candidates),
+            "feasible": len(res.candidates) - len(failed),
+            "failed": len(failed),
+            "blocker_summary": [
+                {"reason": r, "count": n} for r, n in blocker_counts.most_common(15)
+            ],
+            "near_misses": [
+                {"key": c.key(), "reasons": c.fail_reasons,
+                 "endurance_min": c.endurance_min, "mtow_kg": c.mtow_kg}
+                for c in near_misses[:limit]
+            ],
+        }, indent=2, sort_keys=True))
+        return
+
+    console.print(f"[bold]{len(res.candidates)}[/bold] combos evaluated, "
+                  f"[green]{len(res.candidates) - len(failed)}[/green] feasible, "
+                  f"[red]{len(failed)}[/red] rejected\n")
+
+    console.print("[bold]blocker summary[/bold] (most common reasons)")
+    t = Table()
+    t.add_column("Reason")
+    t.add_column("Count", justify="right")
+    t.add_column("%", justify="right")
+    for reason, count in blocker_counts.most_common(15):
+        pct = count / len(failed) * 100 if failed else 0
+        t.add_row(reason, str(count), f"{pct:.0f}%")
+    console.print(t)
+
+    if near_misses:
+        console.print("\n[bold]near misses[/bold] (failed on exactly 1 constraint)")
+        t = Table()
+        t.add_column("Candidate")
+        t.add_column("Blocker")
+        t.add_column("Endurance", justify="right")
+        t.add_column("MTOW", justify="right")
+        for c in near_misses[:limit]:
+            t.add_row(
+                c.key(), c.fail_reasons[0],
+                f"{c.endurance_min:.1f} min" if c.endurance_min > 0 else "—",
+                f"{c.mtow_kg:.2f} kg",
+            )
+        console.print(t)
+    else:
+        console.print("\n[dim]no near-misses (all failures have multiple blockers)[/dim]")
 
 
 def main():
