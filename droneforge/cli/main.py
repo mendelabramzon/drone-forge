@@ -647,6 +647,23 @@ def db_approve(
 
 
 @app.command()
+def status(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Where is this vehicle? Pipeline, gates, provenance, campaign, next step."""
+    from droneforge.cli.status import collect_status, render_status
+
+    cdb = _open_db(db)
+    st = collect_status(project, cdb)
+    if as_json:
+        print(json.dumps(st, indent=2, sort_keys=True))
+        return
+    render_status(st, console)
+
+
+@app.command()
 def doctor():
     """Check optional tooling: SITL, WireViz, CAD extra."""
     from droneforge.verify.sitl import sitl_available

@@ -3,7 +3,28 @@
 from __future__ import annotations
 
 from droneforge.core.design import Design
+from droneforge.core.pq import ProvQ
 from droneforge.geometry.api import SizingContext
+
+# the chain-consumed parameters the report audits and the test loop burns down
+AUDIT_PARAMS = (
+    "kv", "r_phase", "i0", "capacity", "r_int", "e_axial", "ext_field_dipole",
+)
+
+
+def audit_provenance(design: Design, db) -> list[dict]:
+    """Every chain-consumed ProvQ across the selections, with its provenance."""
+    out = []
+    for sel in design.selections:
+        comp = db.get(sel.component_id)
+        for fname in AUDIT_PARAMS:
+            v = getattr(comp, fname, None)
+            if isinstance(v, ProvQ):
+                out.append({
+                    "component": comp.id, "param": fname, "value": str(v),
+                    "provenance": v.provenance.value, "source": v.source or "",
+                })
+    return out
 
 
 def rebuild_context(design: Design, db) -> SizingContext:

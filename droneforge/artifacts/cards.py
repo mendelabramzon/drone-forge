@@ -156,6 +156,26 @@ def make_cards(design: Design, db) -> list[dict]:
     return cards
 
 
+def card_command(card: dict, design: Design, db, project: str) -> str:
+    """The exact CLI that returns this card's results to the loop."""
+    cid = card["id"]
+    if cid in ("B1", "B3"):
+        motor = design.selection("motor").component_id
+        desig = db.get(design.selection("prop").component_id).designation
+        return (f"df ingest thrust <run.csv> --component {motor} "
+                f"--prop {desig} --project {project}")
+    if cid == "B2":
+        return f"df ingest battery <pulse.csv> --project {project}"
+    if cid == "F1":
+        return f"df ingest flight <log.bin> --project {project}"
+    if cid == "F2":
+        return f"df test record {project} F2 --value boom_f1_hz=<measured Hz>"
+    if cid == "F3":
+        return (f"df test record {project} F3 "
+                f"--value b_at_standoff_nt=<measured nT>")
+    return f"df test record {project} {cid} --value <key>=<value>"
+
+
 def build_cards(design: Design, db, out_dir: Path) -> list[Path]:
     cards = make_cards(design, db)
     payload = {"design_hash": design.design_hash(), "project": design.project,

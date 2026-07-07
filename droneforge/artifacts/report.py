@@ -79,14 +79,12 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
     ] for o in ops]
 
     # provenance audit over the parameters the chain actually consumed
-    p0_hotspots = []
-    for sel in design.selections:
-        comp = db.get(sel.component_id)
-        for fname in ("kv", "r_phase", "i0", "capacity", "r_int", "e_axial",
-                      "ext_field_dipole"):
-            v = getattr(comp, fname, None)
-            if isinstance(v, ProvQ) and v.provenance.value == "P0":
-                p0_hotspots.append([comp.id, fname, str(v), v.source or ""])
+    from droneforge.verify.recompute import audit_provenance
+
+    p0_hotspots = [
+        [e["component"], e["param"], e["value"], e["source"]]
+        for e in audit_provenance(design, db) if e["provenance"] == "P0"
+    ]
 
     body = (
         "<h2>Vehicle</h2>"
