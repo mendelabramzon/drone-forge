@@ -1,6 +1,7 @@
 {
-  "design_hash": "sha256:e80858130b9ab0b2696c7a210ae7b55b24aaa211d5112b007f993aaf45078a98",
-  "generator": "droneforge/0.1.0",
+  "design_hash": "sha256:d4fc4f62789910d3c6e54fa2c41a9745ac96200d4c1b7be12afdc7d3fd90689e",
+  "generator": "droneforge/0.2.0",
+  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
   "results": [
     {
       "id": "G1",
@@ -91,7 +92,9 @@
           "INS_HNTCH_FREQ": 38.2,
           "INS_HNTCH_BW": 19.1,
           "INS_HNTCH_HMNCS": 3
-        }
+        },
+        "boom_f1_hz": 15.7,
+        "hover_1p_hz": 38.2
       }
     },
     {

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generator": "droneforge/0.1.0",
+  "generator": "droneforge/0.2.0",
   "project": "powerline-inspection",
   "mission": {
     "mission": "powerline_inspection",

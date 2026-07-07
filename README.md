@@ -20,12 +20,12 @@ mission.yaml ─▶ L2 requirements ─▶ L3 search/sizing ─▶ L4 geometry �
 
 ```bash
 uv sync                              # Python 3.12 env, all core deps
-uv run pytest                        # 39 tests incl. golden anchors (~2 s)
+uv run pytest                        # 75 tests incl. golden anchors (~4 s)
 
 uv run df compile projects/geomag-survey     # requirements → Pareto → design.json + lock
 uv run df gate    projects/geomag-survey     # G1–G8; FAIL blocks artifacts
 uv run df artifacts projects/geomag-survey   # 17-file build package → out/
-uv run df artifacts projects/geomag-survey --verify   # byte-identical regen check
+uv run df status  projects/geomag-survey     # where is this vehicle? what next?
 
 open projects/geomag-survey/out/report/design_report.html
 open projects/geomag-survey/out/assembly/guide.html
@@ -34,6 +34,23 @@ open projects/geomag-survey/out/assembly/guide.html
 Start your own vehicle: `uv run df new projects/my-bird`, edit `mission.yaml`,
 compile. If nothing is feasible, compile prints the blocking constraints by
 count; gate failures print actionable deltas (that is the L6→L3 loop).
+
+Then build it and **test it** — each card in `out/test_cards/` carries its
+return command:
+
+```bash
+uv run df ingest thrust run.csv --component <motor> --prop <prop> --project <p>
+uv run df ingest battery pulse.csv --project <p>      # cycler DC-IR → r_int P2
+uv run df ingest flight log.bin --project <p>         # hover power vs card F1
+uv run df test record <p> F3 --value b_at_standoff_nt=0.42
+uv run df regate <p>                                  # gates on the measured DB
+```
+
+The thrust sweep fits kv/r_phase/i0 through the same PMSM model the gates
+use and upgrades them to P2 (guarded by fit quality and datasheet bands) —
+`df regate` then shows gate G2's provenance floor move P0→P2, and
+`df status` tracks the campaign to `released`. The full walkthrough with
+real numbers is [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ## Demo projects
 
@@ -97,9 +114,10 @@ droneforge/
 ├── electrical/  L5 netlist, AWG/connector rules (Table 8.1), WireViz YAML, loop ledger
 ├── verify/      L6 gates G1–G8 + SITL harness
 ├── artifacts/   L7 BOM · prints · harness · guide · params · test cards · report
-├── ingest/      L8 thrust-stand CSV → correlation vs cards → P2 upgrades
+├── ingest/      L8 thrust/battery/flight parsers + manual entry → correlation
+│                   vs cards → upgrade_param P2 → testlog.json (state machine)
 ├── ai/          sidecar: extractor→review queue, interviewer, copilot seams
-└── cli/         df new/compile/gate/artifacts/ingest/db/doctor
+└── cli/         df new/compile/gate/regate/status/artifacts/ingest/test/db/doctor
 ```
 
 ## Extending
@@ -107,31 +125,39 @@ droneforge/
 - **Parts:** append to `droneforge/db/seed/*.json` (delete `droneforge.db` to
   reseed), or push a candidate through the review path:
   `ai.queue_candidate(db, data)` → `df db review` → `df db approve <id> --by you`.
-- **Bench data:** `df ingest thrust run.csv --component <motor-id> --prop <designation>
-  --project <dir>` correlates against the project's B1 card, stores the
-  measurement, and upgrades the thrust table to P2. Out-of-band deltas tell
-  you to re-compile.
+- **Bench data:** every card in `out/test_cards/` prints its own return
+  command (`df ingest thrust/battery/flight`, `df test record`). Ingest
+  correlates against the card, fits the underlying parameters
+  (kv/r_phase/i0, r_int) and upgrades them to P2 via `upgrade_param` — the
+  values gates and search actually consume — then `df regate` re-runs the
+  gates in place and `df status` shows the burn-down. Results append to the
+  project's `testlog.json` (the lab notebook; never regenerated).
 - **Templates:** subclass `geometry.api.AirframeTemplate` (parameter schema,
   slots, DFM rules, assembly graph, physics hooks), register in
   `templates/__init__.py`. The two shipped templates are the reference.
 
-## Honest scope (v0.1 vs the roadmap)
+## Honest scope (v0.2 vs the roadmap)
 
 - Geometry is **layout-fidelity**: exact cut lists, placements, preview STL,
   frame-part sheets. Print-grade per-part STL/3MF/STEP + DXF is milestone M2
   (build123d behind the same template API; `uv sync --extra cad`).
 - G8 needs an `arducopter` SITL binary on PATH plus `uv sync --extra sitl`;
-  otherwise it reports SKIP loudly. Wind/failsafe injection scripting is M3.
+  otherwise it reports SKIP loudly. It flies takeoff–hold–RTL at the
+  mission's altitude; wind/failsafe injection scripting is M3.
 - OpenMDAO continuous tuning is not wired yet — v1 tunes boom/tube/arm by
   deterministic rules through the template hooks (enumeration covers the
   discrete space, per spec §4.4).
 - The AI sidecar ships interfaces + the review-queue mechanism; wire any LLM
   via `ai.client.LLMClient` (no vendor SDK in the engine).
 - Templates cover ≤2 kg (printed mini) and 5–25 kg (tube hexa); the 2–5 kg
-  mid class needs a third template (that's the M5 third-party-template gate).
+  mid class needs a third template — the SDK for it is documented in
+  [docs/TEMPLATE_SDK.md](docs/TEMPLATE_SDK.md) (the M5 gate).
 - Seed-DB electrical parameters marked "estimate" in their source are P0
-  class priors — the report's provenance audit and the test cards exist
-  precisely to burn those down.
+  class priors. The loop to burn them down is now wired end-to-end
+  (ingest → P2 → regate → status), but the seed catalog is still 40 parts
+  vs the M1 target of ~100 — growing it needs real datasheets, not priors.
+- Flight ingest reads dataflash BAT/POS/GPS for the hover card; log-triage
+  copilot (attitude/vibe/EKF analysis) remains an M5 seam.
 
 External tools (invoked, never linked): WireViz renders
 `out/harness/wireviz.yaml` (`pipx install wireviz`); ArduPilot SITL for G8.

@@ -1,6 +1,7 @@
 {
-  "design_hash": "sha256:71cc8db03b42965b20ef86b4e59e5bad535609acdd9ce27b68b253b22dcdf8fc",
-  "generator": "droneforge/0.1.0",
+  "design_hash": "sha256:f0d4a1f6f784f618944fef2e08682031d0be51a2a7dba9e7c951883fadfdb34c",
+  "generator": "droneforge/0.2.0",
+  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
   "results": [
     {
       "id": "G1",
@@ -91,7 +92,9 @@
           "INS_HNTCH_FREQ": 57.8,
           "INS_HNTCH_BW": 28.9,
           "INS_HNTCH_HMNCS": 3
-        }
+        },
+        "boom_f1_hz": 26.7,
+        "hover_1p_hz": 57.8
       }
     },
     {
@@ -130,7 +133,15 @@
         "electrical.netlist"
       ],
       "provenance_floor": "P0",
-      "details": {}
+      "details": {
+        "budget_nt": 0.5,
+        "b_wiring_nt": 0.12,
+        "standoff_m": 4.0,
+        "b_motors_nt": 3.0,
+        "b_projected_total_nt": 3.12,
+        "motor_dipole_provenance": "P0",
+        "open_item_f3": true
+      }
     },
     {
       "id": "G7",

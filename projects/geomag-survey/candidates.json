@@ -9,7 +9,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 18.4 V but bus sags to 13.8 V (throttle 1.33)"
+      "hover thrust 8.7 N/rotor exceeds max thrust 5.7 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -120,7 +120,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 16.4 V but bus sags to 13.9 V (throttle 1.18)"
+      "hover thrust 8.7 N/rotor exceeds max thrust 7.1 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -458,7 +458,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 30.8 V but bus sags to 22.0 V (throttle 1.40)"
+      "hover thrust 12.4 N/rotor exceeds max thrust 6.5 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -484,7 +484,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 27.3 V but bus sags to 22.1 V (throttle 1.24)"
+      "hover thrust 9.8 N/rotor exceeds max thrust 6.5 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -510,7 +510,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 28.2 V but bus sags to 22.1 V (throttle 1.28)"
+      "hover thrust 10.5 N/rotor exceeds max thrust 6.5 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -536,7 +536,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 24.8 V but bus sags to 22.1 V (throttle 1.12)"
+      "hover thrust 12.5 N/rotor exceeds max thrust 10.1 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -588,7 +588,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 22.7 V but bus sags to 22.2 V (throttle 1.03)"
+      "hover thrust 10.6 N/rotor exceeds max thrust 10.1 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -642,7 +642,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 25.0 V but bus sags to 22.1 V (throttle 1.13)"
+      "hover thrust 13.0 N/rotor exceeds max thrust 10.3 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -692,7 +692,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 22.2 V but bus sags to 22.2 V (throttle 1.00)"
+      "hover thrust 10.3 N/rotor exceeds max thrust 10.3 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -744,7 +744,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 23.0 V but bus sags to 22.2 V (throttle 1.04)"
+      "hover thrust 11.0 N/rotor exceeds max thrust 10.3 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -820,7 +820,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 22.5 V but bus sags to 22.2 V (throttle 1.01)"
+      "hover thrust 13.8 N/rotor exceeds max thrust 13.4 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1009,7 +1009,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 25.7 V but bus sags to 22.2 V (throttle 1.16)"
+      "hover thrust 13.7 N/rotor exceeds max thrust 10.3 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1059,7 +1059,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 23.0 V but bus sags to 22.2 V (throttle 1.04)"
+      "hover thrust 11.1 N/rotor exceeds max thrust 10.3 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1111,7 +1111,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 23.8 V but bus sags to 22.2 V (throttle 1.07)"
+      "hover thrust 11.8 N/rotor exceeds max thrust 10.3 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1190,7 +1190,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 28.6 V but bus sags to 22.1 V (throttle 1.29)"
+      "hover thrust 14.3 N/rotor exceeds max thrust 8.7 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1243,7 +1243,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 25.7 V but bus sags to 22.2 V (throttle 1.16)"
+      "hover thrust 11.6 N/rotor exceeds max thrust 8.7 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1295,7 +1295,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 26.5 V but bus sags to 22.2 V (throttle 1.19)"
+      "hover thrust 12.3 N/rotor exceeds max thrust 8.7 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1376,7 +1376,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 32.8 V but bus sags to 22.1 V (throttle 1.48)"
+      "hover thrust 14.2 N/rotor exceeds max thrust 6.6 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1429,7 +1429,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 29.5 V but bus sags to 22.2 V (throttle 1.33)"
+      "hover thrust 11.6 N/rotor exceeds max thrust 6.6 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
@@ -1481,7 +1481,7 @@
     "endurance_min": 0.0,
     "esc_id": "esc.hobbywing.xrotor-40a",
     "fail_reasons": [
-      "chain infeasible: infeasible point: motor needs 30.4 V but bus sags to 22.2 V (throttle 1.37)"
+      "hover thrust 12.3 N/rotor exceeds max thrust 6.6 N (pre-size)"
     ],
     "feasible": false,
     "hover_eff_gfw": 0.0,
