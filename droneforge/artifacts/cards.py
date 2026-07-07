@@ -50,7 +50,14 @@ def _bench_points(design: Design, db) -> list[dict]:
     return pts
 
 
-def make_cards(design: Design, db) -> list[dict]:
+def _gate_details(gates, gate_id: str) -> dict:
+    if gates is None:
+        return {}
+    g = next((r for r in gates.results if r.id == gate_id), None)
+    return g.details if g else {}
+
+
+def make_cards(design: Design, db, gates=None) -> list[dict]:
     s = design.sizing
     battery = db.get(design.selection("battery").component_id)
     series = design.selection("battery").qty
@@ -120,9 +127,7 @@ def make_cards(design: Design, db) -> list[dict]:
         "tolerances": {"energy_pct": 8},
         "pass": "endurance and mean power within ±8% -> virtual-flight model correlated",
     })
-    boom_f1 = None
-    if any(sel.role == "tube_boom" for sel in design.selections):
-        boom_f1 = None  # printed in gate details; hammer test targets G4 value
+    g4 = _gate_details(gates, "G4")
     cards.append({
         "id": "F2", "title": "Structural modes — hammer test", "rig": "shaker",
         "applies_to": "airframe",
@@ -130,7 +135,7 @@ def make_cards(design: Design, db) -> list[dict]:
             "Accelerometer at boom tip; tap root; FFT first bending mode per arm.",
         ],
         "predictions": [{
-            "boom_f1_hz": "see gate G4 margins",
+            "boom_f1_hz": g4.get("boom_f1_hz", "see gate G4 margins"),
             "notch_center_hz": round(
                 s.hover_hot_high.rotor_speed.q.to("rpm").magnitude / 60.0, 1),
         }],
@@ -139,6 +144,7 @@ def make_cards(design: Design, db) -> list[dict]:
     })
     if design.mission.constraints.magnetic_clean:
         budget = design.requirements.value("REQ-MAG-001").to("nT").magnitude
+        g6 = _gate_details(gates, "G6")
         cards.append({
             "id": "F3", "title": "Magnetic signature — wooden rig", "rig": "signature",
             "applies_to": "vehicle",
@@ -147,7 +153,8 @@ def make_cards(design: Design, db) -> list[dict]:
                 "1/2/3/4/5 m offsets, all headings.",
             ],
             "predictions": [{
-                "b_at_standoff_nt": "see gate G6 margins",
+                "b_at_standoff_nt": g6.get("b_projected_total_nt",
+                                           "see gate G6 margins"),
                 "budget_nt": budget,
             }],
             "tolerances": {"model_accuracy": "factor 2 pre-correlation, ±30% after"},
@@ -176,8 +183,10 @@ def card_command(card: dict, design: Design, db, project: str) -> str:
     return f"df test record {project} {cid} --value <key>=<value>"
 
 
-def build_cards(design: Design, db, out_dir: Path) -> list[Path]:
-    cards = make_cards(design, db)
+def build_cards(design: Design, db, out_dir: Path, gates=None) -> list[Path]:
+    cards = make_cards(design, db, gates=gates)
+    for c in cards:
+        c["ingest"] = card_command(c, design, db, design.project)
     payload = {"design_hash": design.design_hash(), "project": design.project,
                "cards": cards}
     j = out_dir / "test_cards" / "cards.json"
@@ -195,7 +204,8 @@ def build_cards(design: Design, db, out_dir: Path) -> list[Path]:
             "<ol>" + "".join(f"<li>{s}</li>" for s in c["procedure"]) + "</ol>"
             + table(["prediction", "value"], pred_rows)
             + f"<p><b>Tolerance:</b> {c['tolerances']}</p>"
-            + f"<p><b>Pass:</b> {c['pass']}</p></div>"
+            + f"<p><b>Pass:</b> {c['pass']}</p>"
+            + f"<p><b>Return the results:</b> <code>{c['ingest']}</code></p></div>"
         )
     h = out_dir / "test_cards" / "cards.html"
     write_text(h, html_page(

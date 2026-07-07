@@ -16,7 +16,7 @@ from droneforge.verify.gates import GateReport
 
 
 def build_package(design: Design, db, gates: GateReport, out_dir: Path,
-                  created_utc: str) -> list[Path]:
+                  created_utc: str, testlog=None) -> list[Path]:
     if gates.failed:
         ids = ", ".join(g.id for g in gates.failed)
         raise RuntimeError(
@@ -30,8 +30,9 @@ def build_package(design: Design, db, gates: GateReport, out_dir: Path,
     files += harness_pkg.build_harness(design, db, out_dir)
     files += guide.build_guide(design, db, out_dir)
     files += params.build_params(design, db, out_dir)
-    files += cards.build_cards(design, db, out_dir)
-    files += report.build_report(design, db, gates, out_dir, created_utc)
+    files += cards.build_cards(design, db, out_dir, gates=gates)
+    files += report.build_report(design, db, gates, out_dir, created_utc,
+                                 testlog=testlog)
 
     manifest = {
         "design_hash": design.design_hash(),
@@ -49,12 +50,12 @@ def build_package(design: Design, db, gates: GateReport, out_dir: Path,
 
 
 def verify_package(design: Design, db, gates: GateReport, out_dir: Path,
-                   created_utc: str) -> list[str]:
+                   created_utc: str, testlog=None) -> list[str]:
     """Regenerate into a temp dir and byte-compare. Returns list of mismatches."""
     mismatches: list[str] = []
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / "out"
-        build_package(design, db, gates, tmp, created_utc)
+        build_package(design, db, gates, tmp, created_utc, testlog=testlog)
         for f in sorted(tmp.rglob("*")):
             if not f.is_file():
                 continue

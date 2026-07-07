@@ -309,7 +309,9 @@ def g4_frequency(design: Design, db) -> GateResult:
         deltas.append(f"boom mode {f1:.1f} Hz below 12 Hz control floor: stiffen")
     return _result(
         "G4", "Frequency placement", not deltas, margins, deltas,
-        ["frequency", "structure"], prov, details={"notch": notch},
+        ["frequency", "structure"], prov,
+        details={"notch": notch, "boom_f1_hz": round(f1, 1),
+                 "hover_1p_hz": round(hover_1p, 1)},
     )
 
 
@@ -421,6 +423,7 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
     if untwisted_power:
         deltas.append(f"untwisted power nets: {', '.join(untwisted_power)}")
     prov = "P0"
+    details: dict = {}
 
     if design.mission.constraints.magnetic_clean:
         budget = design.requirements.value("REQ-MAG-001").to("nT").magnitude
@@ -431,6 +434,9 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
             _qty(harness.loop_total_am2, "A*m^2"), standoff
         ).magnitude
         b_w_m = b_wiring * MAG_PRECORRELATION_MARGIN
+        details = {"budget_nt": round(budget, 3),
+                   "b_wiring_nt": round(b_wiring, 3),
+                   "standoff_m": round(standoff.to("m").magnitude, 2)}
         margins.append(
             f"wiring loops at sensor: {b_wiring:.3f} nT; "
             f"x{MAG_PRECORRELATION_MARGIN} = {b_w_m:.3f} nT vs budget {budget:.2f} nT"
@@ -449,6 +455,10 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
                 motor.ext_field_dipole.q, standoff
             ).magnitude
             prov = m_prov.value
+            details["b_motors_nt"] = round(b_motors, 3)
+            details["b_projected_total_nt"] = round(b_motors + b_wiring, 3)
+            details["motor_dipole_provenance"] = m_prov.value
+            details["open_item_f3"] = m_prov.rank < 1
             if m_prov.rank >= 1:
                 b_m_m = b_motors * MAG_PRECORRELATION_MARGIN
                 margins.append(
@@ -472,7 +482,7 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
         margins.append("magnetic_clean not requested: ledger informative only")
     return _result(
         "G6", "Harness & magnetics", not deltas, margins, deltas,
-        ["magnetics", "electrical.netlist"], prov,
+        ["magnetics", "electrical.netlist"], prov, details=details,
     )
 
 

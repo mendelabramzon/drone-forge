@@ -328,9 +328,13 @@ def artifacts(
         console.print("[red]gates.json is stale (design hash mismatch) — re-run `df gate`[/red]")
         raise typer.Exit(2)
 
+    from droneforge.core.testlog import TestLog
+
+    testlog = TestLog.load(project)
     out = project / "out"
     if verify:
-        mismatches = verify_package(design, cdb, gates, out, lock.created_utc)
+        mismatches = verify_package(design, cdb, gates, out, lock.created_utc,
+                                    testlog=testlog)
         if mismatches:
             console.print("[red]regeneration diff:[/red]")
             for m in mismatches:
@@ -338,7 +342,8 @@ def artifacts(
             raise typer.Exit(5)
         console.print("[green]byte-identical regeneration verified[/green]")
         return
-    files = build_package(design, cdb, gates, out, lock.created_utc)
+    files = build_package(design, cdb, gates, out, lock.created_utc,
+                          testlog=testlog)
     console.print(f"[green]{len(files)} artifacts[/green] -> {out}/")
     for f in files:
         console.print(f"  {f.relative_to(project)}")

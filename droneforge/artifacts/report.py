@@ -35,8 +35,38 @@ def _achieved_map(design: Design, gates: GateReport) -> dict[str, str]:
     return out
 
 
+def _measured_section(design: Design, testlog) -> str:
+    """Correlation tables for every card benched against THIS design."""
+    if testlog is None:
+        return ""
+    latest = testlog.latest(design.design_hash())
+    if not latest:
+        return ""
+    blocks = []
+    for card_id in sorted(latest):
+        e = latest[card_id]
+        rows = [[r.name, f"{r.predicted:g}", f"{r.measured:g}",
+                 f"{r.delta_pct:+.1f}%", f"±{r.band_pct:g}%",
+                 "OK" if r.ok else "OUT OF BAND"]
+                for r in e.correlation]
+        cls = ["" if r.ok else "p0" for r in e.correlation]
+        verdict = "in band" if e.verdict == "pass" else "OUT OF BAND"
+        blocks.append(
+            f"<h3>{card_id} — {e.rig} · {verdict} · {e.recorded_utc}"
+            + (f" · {e.operator}" if e.operator else "") + "</h3>"
+            + table(["Axis", "Predicted", "Measured", "Δ", "Band", ""],
+                    rows, cls)
+        )
+    return (
+        "<h2>Measured results — this design</h2>"
+        "<p class='small'>Latest testlog entry per card for this design "
+        "hash. Out-of-band rows mean the model or the build is off — "
+        "never the log.</p>" + "".join(blocks)
+    )
+
+
 def build_report(design: Design, db, gates: GateReport, out_dir: Path,
-                 created_utc: str) -> list[Path]:
+                 created_utc: str, testlog=None) -> list[Path]:
     s = design.sizing
     achieved = _achieved_map(design, gates)
 
@@ -115,6 +145,7 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         "them to P2 and re-gates the design.</p>"
         + table(["Component", "Parameter", "Value", "Source"], p0_hotspots,
                 ["p0"] * len(p0_hotspots))
+        + _measured_section(design, testlog)
     )
     path = out_dir / "report" / "design_report.html"
     write_text(path, html_page(
