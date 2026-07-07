@@ -84,10 +84,39 @@ def new(directory: Path):
     console.print(f"[green]created[/green] {directory}/mission.yaml — edit it, then `df compile {directory}`")
 
 
+def _previous_design(project: Path):
+    from pydantic import ValidationError
+
+    from droneforge.core.design import Design
+
+    dpath = project / "design.json"
+    if not dpath.exists():
+        return None
+    try:
+        return Design.model_validate_json(dpath.read_text())
+    except ValidationError:
+        return None  # older schema: nothing to pin or compare against
+
+
+def _candidate_key(design) -> str:
+    """Reconstruct the search candidate key for an existing design."""
+    battery = design.selection("battery")
+    return (
+        f"{design.template}/{design.sizing.n_rotors}r/"
+        f"{design.selection('motor').component_id}/"
+        f"{design.selection('prop').component_id}/"
+        f"{battery.qty}x{battery.component_id}"
+    )
+
+
 @app.command()
 def compile(  # noqa: A001
     project: Path,
     pick: str = typer.Option(None, help="candidate key to select instead of the policy"),
+    keep_selections: bool = typer.Option(
+        False, "--keep-selections",
+        help="pin the previous design's hardware through the search",
+    ),
     db: str = typer.Option(None, "--db", help="component DB path (default ./droneforge.db)"),
 ):
     """mission.yaml -> requirements -> search -> sized design (+ lock)."""
@@ -100,6 +129,16 @@ def compile(  # noqa: A001
     from droneforge.search.build import build_design
 
     cdb = _open_db(db)
+    prev = _previous_design(project)
+    if keep_selections:
+        if prev is None:
+            console.print("[red]--keep-selections needs an existing design.json[/red]")
+            raise typer.Exit(2)
+        if pick is not None:
+            console.print("[red]--keep-selections and --pick are exclusive[/red]")
+            raise typer.Exit(2)
+        pick = _candidate_key(prev)
+        console.print(f"pinned candidate: [bold]{pick}[/bold]")
     mission = MissionSpec.from_yaml(project / "mission.yaml")
     reqs = compile_requirements(mission)
     (project / "requirements.json").write_text(reqs.model_dump_json(indent=2) + "\n")
@@ -135,6 +174,23 @@ def compile(  # noqa: A001
     design = build_design(project.name, mission, reqs, res.detail, cdb, cdb.snapshot_hash())
     harness, summary = synthesize_harness(design, cdb)
     design = design.model_copy(update={"electrical": summary})
+
+    if prev is not None:
+        new_ids = {s.component_id for s in design.selections}
+        orphaned = [
+            (s.component_id, len(cdb.measurements(s.component_id)))
+            for s in prev.selections
+            if s.component_id not in new_ids and cdb.measurements(s.component_id)
+        ]
+        if orphaned:
+            console.print(
+                "[yellow]re-selection drops bench-measured hardware:[/yellow]"
+            )
+            for cid, n in orphaned:
+                console.print(f"  [yellow]{cid} ({n} measurement(s))[/yellow]")
+            console.print(
+                "  [yellow]pass --keep-selections to pin the measured build[/yellow]"
+            )
     (project / "design.json").write_text(design.model_dump_json(indent=2) + "\n")
 
     lock = DesignLock(
@@ -153,6 +209,44 @@ def compile(  # noqa: A001
     )
 
 
+def _warn_db_drift(project: Path, cdb) -> bool:
+    """True when the live DB no longer matches the lock's snapshot."""
+    lpath = project / "design.lock"
+    if not lpath.exists():
+        return False
+    lock = _load_lock(project)
+    if lock.db_snapshot == cdb.snapshot_hash():
+        return False
+    console.print(
+        "[yellow]DB has moved since compile (bench upgrades?) — gates and "
+        "artifacts use the live values; `df status` shows the drift[/yellow]"
+    )
+    return True
+
+
+def _print_gate_table(design, report, previous=None) -> None:
+    old = {g.id: g for g in previous.results} if previous else {}
+    t = Table(title=f"Gates — {design.project} ({report.design_hash[:23]}…)")
+    t.add_column("gate")
+    t.add_column("status")
+    t.add_column("floor")
+    t.add_column("margins / deltas", overflow="fold")
+    for g in report.results:
+        color = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}[g.status]
+        status = f"[{color}]{g.status}[/{color}]"
+        floor = g.provenance_floor
+        was = old.get(g.id)
+        if was and was.status != g.status:
+            status = f"{was.status} -> {status}"
+        if was and was.provenance_floor != g.provenance_floor:
+            floor = f"{was.provenance_floor} -> [green]{floor}[/green]"
+        text = "\n".join(g.margins)
+        if g.deltas:
+            text += "\n" + "\n".join(f"Δ {d}" for d in g.deltas)
+        t.add_row(f"{g.id} {g.name}", status, floor, text)
+    console.print(t)
+
+
 @app.command()
 def gate(project: Path, db: str = typer.Option(None, "--db")):
     """Run verification gates G1-G8 against the compiled design."""
@@ -160,25 +254,55 @@ def gate(project: Path, db: str = typer.Option(None, "--db")):
 
     cdb = _open_db(db)
     design = _load_design(project)
+    _warn_db_drift(project, cdb)
     report = run_gates(design, cdb)
     (project / "gates.json").write_text(report.model_dump_json(indent=2) + "\n")
 
-    t = Table(title=f"Gates — {design.project} ({report.design_hash[:23]}…)")
-    t.add_column("gate")
-    t.add_column("status")
-    t.add_column("margins / deltas", overflow="fold")
-    for g in report.results:
-        color = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}[g.status]
-        text = "\n".join(g.margins)
-        if g.deltas:
-            text += "\n" + "\n".join(f"Δ {d}" for d in g.deltas)
-        t.add_row(f"{g.id} {g.name}", f"[{color}]{g.status}[/{color}]", text)
-    console.print(t)
+    _print_gate_table(design, report)
     if not report.ok:
         console.print("[red]FAIL — deltas above go back to search (L3); artifacts are blocked[/red]")
         raise typer.Exit(4)
     if report.skipped:
         console.print("[yellow]note: skipped gates above (SITL not installed?)[/yellow]")
+
+
+@app.command()
+def regate(project: Path, db: str = typer.Option(None, "--db")):
+    """Re-run gates on the live DB (post-bench) without re-running search."""
+    from droneforge.verify import GateReport, run_gates
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+    gpath = project / "gates.json"
+    previous = (
+        GateReport.model_validate_json(gpath.read_text())
+        if gpath.exists() else None
+    )
+    _warn_db_drift(project, cdb)
+    report = run_gates(design, cdb)
+    gpath.write_text(report.model_dump_json(indent=2) + "\n")
+
+    _print_gate_table(design, report, previous=previous)
+    if previous:
+        floor_moves = [
+            f"{g.id} {old.provenance_floor}->{g.provenance_floor}"
+            for g in report.results
+            for old in [next((o for o in previous.results if o.id == g.id), None)]
+            if old and old.provenance_floor != g.provenance_floor
+        ]
+        if floor_moves:
+            console.print(
+                f"[green]provenance floor moved:[/green] {', '.join(floor_moves)}"
+            )
+        else:
+            console.print("no provenance floor movement vs the previous run")
+    if not report.ok:
+        console.print(
+            "[red]FAIL — the bench numbers broke a margin; deltas above go "
+            "back to search (df compile)[/red]"
+        )
+        raise typer.Exit(4)
+    console.print("re-gated OK — refresh the package with `df artifacts`")
 
 
 @app.command()
@@ -194,6 +318,7 @@ def artifacts(
     cdb = _open_db(db)
     design = _load_design(project)
     lock = _load_lock(project)
+    _warn_db_drift(project, cdb)
     gpath = project / "gates.json"
     if not gpath.exists():
         console.print("[red]no gates.json — run `df gate` first[/red]")
