@@ -128,7 +128,7 @@ class ComponentDB:
             clauses.append("kind = ?")
             args.append(kind)
         if not include_obsolete:
-            clauses.append("status != 'obsolete'")
+            clauses.append("status NOT IN ('obsolete', 'substitute_available')")
         if clauses:
             q += " WHERE " + " AND ".join(clauses)
         q += " ORDER BY id"
@@ -144,8 +144,30 @@ class ComponentDB:
             "SELECT body FROM components WHERE id = ?", (component_id,)
         ).fetchone()
         if row is None:
-            raise KeyError(f"component '{component_id}' not in DB")
+            resolved = self.resolve_alias(component_id)
+            if resolved is None:
+                raise KeyError(f"component '{component_id}' not in DB")
+            row = self.conn.execute(
+                "SELECT body FROM components WHERE id = ?", (resolved,)
+            ).fetchone()
         return parse_component(json.loads(row[0]))
+
+    def resolve_alias(self, alias: str) -> str | None:
+        """Find a component ID that lists `alias` in its aliases field."""
+        for row in self.conn.execute("SELECT id, body FROM components").fetchall():
+            data = json.loads(row[1])
+            if alias in data.get("aliases", []):
+                return row[0]
+        return None
+
+    def find_substitutes(self, component_id: str) -> list:
+        """Return all components that declare themselves as substitutes for `component_id`."""
+        out = []
+        for row in self.conn.execute("SELECT body FROM components").fetchall():
+            comp = parse_component(json.loads(row[0]))
+            if comp.substitute_for == component_id:
+                out.append(comp)
+        return out
 
     def snapshot_hash(self) -> str:
         rows = self.conn.execute(

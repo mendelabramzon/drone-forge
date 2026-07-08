@@ -884,3 +884,256 @@ def test_verify_lock_json_output(tmp_path, geomag_mission, geomag_reqs):
     assert doc["ok"] is True
     assert doc["hash_match"] is True
     assert doc["gate_diffs"] == []
+
+
+# --- Component lifecycle, aliases, substitutes, export --------------------
+
+
+def test_component_lifecycle_statuses():
+    from droneforge.core.components import Motor
+
+    for status in ("active", "preferred", "risky", "obsolete", "substitute_available"):
+        m = Motor(
+            id="test.m", mpn="T1", manufacturer="X", status=status,
+            mass={"magnitude": 100, "unit": "g"},
+            kv={"magnitude": 380, "unit": "rpm/V"},
+            r_phase={"magnitude": 0.1, "unit": "ohm"},
+            i0={"magnitude": 0.5, "unit": "A"},
+            max_current={"magnitude": 30, "unit": "A"},
+            max_power={"magnitude": 500, "unit": "W"},
+            s_min=4, s_max=6,
+            prop_min={"magnitude": 10, "unit": "in"},
+            prop_max={"magnitude": 16, "unit": "in"},
+            max_winding_temp={"magnitude": 120, "unit": "degC"},
+        )
+        assert m.status == status
+
+
+def test_export_restrictions_field():
+    from droneforge.core.components import Motor
+
+    m = Motor(
+        id="test.m", mpn="T1", manufacturer="X",
+        mass={"magnitude": 100, "unit": "g"},
+        kv={"magnitude": 380, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=6,
+        prop_min={"magnitude": 10, "unit": "in"},
+        prop_max={"magnitude": 16, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+        export_restrictions="ITAR Cat. IV",
+    )
+    assert m.export_restrictions == "ITAR Cat. IV"
+    assert m.model_dump()["export_restrictions"] == "ITAR Cat. IV"
+
+
+def test_aliases_field():
+    from droneforge.core.components import Motor
+
+    m = Motor(
+        id="motor.tmotor.mn705s-kv125", mpn="MN705S", manufacturer="T-Motor",
+        mass={"magnitude": 100, "unit": "g"},
+        kv={"magnitude": 125, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=12,
+        prop_min={"magnitude": 20, "unit": "in"},
+        prop_max={"magnitude": 28, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+        aliases=["motor.tmotor.antigravity-mn705s", "motor.navigator.705s-125"],
+    )
+    assert len(m.aliases) == 2
+    assert "motor.tmotor.antigravity-mn705s" in m.aliases
+
+
+def test_substitute_for_field():
+    from droneforge.core.components import Motor
+
+    m = Motor(
+        id="motor.tmotor.mn705s-v2-kv125", mpn="MN705S-V2", manufacturer="T-Motor",
+        status="substitute_available",
+        mass={"magnitude": 100, "unit": "g"},
+        kv={"magnitude": 125, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=12,
+        prop_min={"magnitude": 20, "unit": "in"},
+        prop_max={"magnitude": 28, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+        substitute_for="motor.tmotor.mn705s-kv125",
+    )
+    assert m.substitute_for == "motor.tmotor.mn705s-kv125"
+    assert m.status == "substitute_available"
+
+
+def test_db_alias_resolution(tmp_path):
+    from droneforge.core.components import Motor
+    from droneforge.db import ComponentDB
+
+    db = ComponentDB(tmp_path / "alias.db")
+    m = Motor(
+        id="motor.main.a", mpn="A", manufacturer="X",
+        mass={"magnitude": 100, "unit": "g"},
+        kv={"magnitude": 380, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=6,
+        prop_min={"magnitude": 10, "unit": "in"},
+        prop_max={"magnitude": 16, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+        aliases=["motor.alt.a", "motor.brand2.a"],
+    )
+    db.upsert(m)
+
+    found = db.get("motor.alt.a")
+    assert found.id == "motor.main.a"
+
+    found2 = db.get("motor.brand2.a")
+    assert found2.id == "motor.main.a"
+
+    import pytest
+    with pytest.raises(KeyError):
+        db.get("motor.nonexistent.x")
+
+
+def test_db_find_substitutes(tmp_path):
+    from droneforge.core.components import Motor
+    from droneforge.db import ComponentDB
+
+    db = ComponentDB(tmp_path / "sub.db")
+    primary = Motor(
+        id="motor.primary", mpn="P1", manufacturer="X", status="risky",
+        mass={"magnitude": 100, "unit": "g"},
+        kv={"magnitude": 380, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=6,
+        prop_min={"magnitude": 10, "unit": "in"},
+        prop_max={"magnitude": 16, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+    )
+    sub = Motor(
+        id="motor.substitute", mpn="S1", manufacturer="X",
+        status="substitute_available",
+        mass={"magnitude": 105, "unit": "g"},
+        kv={"magnitude": 380, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=6,
+        prop_min={"magnitude": 10, "unit": "in"},
+        prop_max={"magnitude": 16, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+        substitute_for="motor.primary",
+    )
+    db.upsert(primary)
+    db.upsert(sub)
+
+    subs = db.find_substitutes("motor.primary")
+    assert len(subs) == 1
+    assert subs[0].id == "motor.substitute"
+
+    assert db.find_substitutes("motor.nonexistent") == []
+
+
+def test_substitute_excluded_from_search(tmp_path):
+    from droneforge.core.components import Motor
+    from droneforge.db import ComponentDB
+
+    db = ComponentDB(tmp_path / "excl.db")
+    active = Motor(
+        id="motor.active", mpn="A1", manufacturer="X", status="active",
+        mass={"magnitude": 100, "unit": "g"},
+        kv={"magnitude": 380, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=6,
+        prop_min={"magnitude": 10, "unit": "in"},
+        prop_max={"magnitude": 16, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+    )
+    sub = Motor(
+        id="motor.sub", mpn="S1", manufacturer="X",
+        status="substitute_available",
+        mass={"magnitude": 105, "unit": "g"},
+        kv={"magnitude": 380, "unit": "rpm/V"},
+        r_phase={"magnitude": 0.1, "unit": "ohm"},
+        i0={"magnitude": 0.5, "unit": "A"},
+        max_current={"magnitude": 30, "unit": "A"},
+        max_power={"magnitude": 500, "unit": "W"},
+        s_min=4, s_max=6,
+        prop_min={"magnitude": 10, "unit": "in"},
+        prop_max={"magnitude": 16, "unit": "in"},
+        max_winding_temp={"magnitude": 120, "unit": "degC"},
+        substitute_for="motor.active",
+    )
+    db.upsert(active)
+    db.upsert(sub)
+
+    all_motors = db.all("motor")
+    ids = [m.id for m in all_motors]
+    assert "motor.active" in ids
+    assert "motor.sub" not in ids
+
+    all_inc = db.all("motor", include_obsolete=True)
+    ids_inc = [m.id for m in all_inc]
+    assert "motor.sub" in ids_inc
+
+
+# --- G5 FC IO port checks ------------------------------------------------
+
+
+def test_g5_fc_uart_check(db, geomag_design):
+    from droneforge.verify.gates import g5_electrical
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    result = g5_electrical(design, db)
+    uart_check = next(
+        (c for c in result.checks if c.name == "FC UART count"), None
+    )
+    assert uart_check is not None
+    assert uart_check.passed
+    assert "gnss" in uart_check.limit
+    assert "radio" in uart_check.limit
+
+
+def test_g5_wire_temp_per_net_detail(db, geomag_design):
+    from droneforge.verify.gates import g5_electrical
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    result = g5_electrical(design, db)
+    temp_check = next(c for c in result.checks if c.name == "wire temperature rise")
+    assert temp_check.passed
+    assert "I²R" in temp_check.detail or "I" in temp_check.detail
+
+
+def test_g5_pwm_check_present(db, geomag_design):
+    from droneforge.verify.gates import g5_electrical
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+
+    result = g5_electrical(design, db)
+    pwm_check = next(c for c in result.checks if c.name == "FC PWM outputs")
+    assert pwm_check.passed

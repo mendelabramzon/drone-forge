@@ -659,6 +659,8 @@ def g5_electrical(design: Design, db) -> GateResult:
 
     temp_limit = reqs.value("REQ-ELC-003").to("delta_degC").magnitude
     worst_rise = 0.0
+    worst_net = ""
+    per_net_rise: list[dict] = []
     for net in harness.nets:
         wire = elec_rules.WIRE_TABLE[0]
         for w in elec_rules.WIRE_TABLE:
@@ -667,19 +669,28 @@ def g5_electrical(design: Design, db) -> GateResult:
                 break
         if wire.ampacity_a > 0:
             ratio = net.current_sustained_a / (wire.ampacity_a * 0.85)
+            i2r_w = net.current_sustained_a ** 2 * wire.r_mohm_per_m * 1e-3 * net.length_m
             rise = 30.0 * ratio ** 2
-            worst_rise = max(worst_rise, rise)
+            per_net_rise.append({
+                "net": net.name, "awg": net.awg, "rise_c": round(rise, 1),
+                "i2r_w": round(i2r_w, 2), "ratio": round(ratio, 2),
+            })
+            if rise > worst_rise:
+                worst_rise = rise
+                worst_net = net.name
     temp_ok = worst_rise <= temp_limit
     checks.append(GateCheck(
         name="wire temperature rise", requirement_ids=["REQ-ELC-003"],
         passed=temp_ok,
-        measured=f"{worst_rise:.0f} delta_degC", limit=f"{temp_limit:.0f} delta_degC",
+        measured=f"{worst_rise:.0f} delta_degC ({worst_net})",
+        limit=f"{temp_limit:.0f} delta_degC",
         margin=f"{temp_limit - worst_rise:+.0f} delta_degC",
+        detail=f"I²R dissipation per net: {'; '.join(f'{r['net']} {r['awg']}AWG {r['rise_c']:.0f}°C ({r['i2r_w']:.1f}W)' for r in per_net_rise if r['rise_c'] > 1.0)}" if per_net_rise else "",
     ))
     if not temp_ok:
         deltas.append(
-            f"wire temperature rise {worst_rise:.0f} C > {temp_limit:.0f} C: "
-            "thicker gauge or more conductor spacing"
+            f"wire temperature rise {worst_rise:.0f} C on {worst_net} > "
+            f"{temp_limit:.0f} C: thicker gauge or more conductor spacing"
         )
 
     derate_fails = [d for d in harness.derating if not d.ok]
@@ -748,6 +759,74 @@ def g5_electrical(design: Design, db) -> GateResult:
             margins.append(
                 f"FC firmware {fc.firmware} — ArduPilot param generation may not apply"
             )
+
+        uart_demand = 1  # GPS always needs one
+        uart_roles = ["gnss"]
+        try:
+            design.selection("radio")
+            uart_demand += 1
+            uart_roles.append("radio")
+        except KeyError:
+            pass
+        for extra in ("gnss2", "lidar"):
+            try:
+                sel = design.selection(extra)
+                comp = db.get(sel.component_id)
+                if not any(p.kind == "can" for p in comp.ports):
+                    uart_demand += 1
+                    uart_roles.append(extra)
+            except KeyError:
+                pass
+        uart_ok = fc.uarts >= uart_demand
+        checks.append(GateCheck(
+            name="FC UART count", requirement_ids=["REQ-ELC-001"],
+            passed=uart_ok, severity="warning" if uart_ok else "blocker",
+            measured=f"{fc.uarts} UARTs",
+            limit=f"{uart_demand} needed ({', '.join(uart_roles)})",
+            margin=f"{fc.uarts - uart_demand:+d} spare",
+        ))
+        if not uart_ok:
+            deltas.append(
+                f"FC {fc.mpn} has {fc.uarts} UARTs but {uart_demand} peripherals "
+                f"need UARTs ({', '.join(uart_roles)}): upgrade FC"
+            )
+        margins.append(
+            f"FC UARTs: {fc.uarts} available, {uart_demand} needed "
+            f"({', '.join(uart_roles)})"
+        )
+
+        can_demand = 0
+        can_roles: list[str] = []
+        if esc.telemetry and esc.control == "FOC":
+            can_demand += 1
+            can_roles.append("DroneCAN ESC bus")
+        for extra in ("gnss", "gnss2", "lidar"):
+            try:
+                sel = design.selection(extra)
+                comp = db.get(sel.component_id)
+                if any(p.kind == "can" for p in comp.ports):
+                    can_demand += 1
+                    can_roles.append(extra)
+            except KeyError:
+                pass
+        if can_demand > 0:
+            can_ok = fc.cans >= can_demand
+            checks.append(GateCheck(
+                name="FC CAN bus count", requirement_ids=["REQ-ELC-001"],
+                passed=can_ok, severity="warning",
+                measured=f"{fc.cans} CAN",
+                limit=f"{can_demand} needed ({', '.join(can_roles)})",
+                margin=f"{fc.cans - can_demand:+d} spare",
+            ))
+            if not can_ok:
+                margins.append(
+                    f"FC CAN: {fc.cans} available but {can_demand} needed "
+                    f"({', '.join(can_roles)}) — consider UART fallback or FC upgrade"
+                )
+            else:
+                margins.append(
+                    f"FC CAN: {fc.cans} available, {can_demand} needed"
+                )
     except KeyError:
         pass
 
@@ -920,18 +999,29 @@ def g7_dfm(design: Design, db) -> GateResult:
         ))
     for sel in design.selections:
         comp = db.get(sel.component_id)
+        subs = db.find_substitutes(sel.component_id)
+        sub_hint = f"; substitutes: {', '.join(s.id for s in subs)}" if subs else ""
         if comp.status == "obsolete":
-            deltas.append(f"{sel.role} {comp.id} is obsolete in the DB")
+            deltas.append(f"{sel.role} {comp.id} is obsolete in the DB{sub_hint}")
             checks.append(GateCheck(
                 name=f"component status: {sel.role}", passed=False,
-                measured="obsolete", limit="active or risky",
+                measured="obsolete", limit="active or preferred",
+                detail=f"substitute available: {', '.join(s.id for s in subs)}" if subs else "",
             ))
         elif comp.status == "risky":
-            margins.append(f"note: {sel.role} {comp.id} has status 'risky'")
+            margins.append(f"note: {sel.role} {comp.id} has status 'risky'{sub_hint}")
             checks.append(GateCheck(
                 name=f"component status: {sel.role}", passed=True,
                 severity="warning",
-                measured="risky", limit="active",
+                measured="risky", limit="active or preferred",
+                detail=f"substitute available: {', '.join(s.id for s in subs)}" if subs else "",
+            ))
+        if comp.export_restrictions:
+            margins.append(f"export: {sel.role} {comp.id} — {comp.export_restrictions}")
+            checks.append(GateCheck(
+                name=f"export restriction: {sel.role}", passed=True,
+                severity="warning",
+                measured=comp.export_restrictions, limit="none",
             ))
     return _result(
         "G7", "DFM & printability", not deltas, margins, deltas,

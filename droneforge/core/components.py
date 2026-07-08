@@ -46,7 +46,7 @@ class ComponentBase(BaseModel):
     id: str  # e.g. "motor.tmotor.mn705s-kv125"
     mpn: str
     manufacturer: str
-    status: Literal["active", "risky", "obsolete"] = "active"
+    status: Literal["active", "preferred", "risky", "obsolete", "substitute_available"] = "active"
     cost_usd: float | None = None
     mass: PQ["g"]
     ports: list[Port] = Field(default_factory=list)
@@ -56,9 +56,12 @@ class ComponentBase(BaseModel):
     lead_time_days: int | None = None
     moq: int | None = None
     price_timestamp: str = ""
+    export_restrictions: str = ""
     datasheet_uri: str = ""
     attachments: list[SourceAttachment] = Field(default_factory=list)
     vehicle_classes: list[str] = Field(default_factory=list)
+    aliases: list[str] = Field(default_factory=list)
+    substitute_for: str = ""
 
 
 class PropPoint(BaseModel):
