@@ -32,12 +32,17 @@ class Net:
     loop_moment_am2: float  # residual after twist policy
     dv_v: float  # at peak over the run
     mass_g: float
+    shielded: bool = False
     notes: str = ""
+
+
+TOPOLOGIES = ("star", "trunk", "distributed")
 
 
 @dataclass
 class HarnessDesign:
     bus_voltage_v: float
+    topology: str = "star"
     nets: list[Net] = field(default_factory=list)
     loop_total_am2: float = 0.0
     b_at_sensor_nt: float | None = None
@@ -156,7 +161,72 @@ class HarnessDesign:
         return steps
 
 
-def synthesize_harness(design: Design, db) -> tuple[HarnessDesign, ElectricalSummary]:
+def _star_power_nets(add, n_rotors, hover_motor_a, max_motor_a, feed_len):
+    for k in range(n_rotors):
+        add(f"esc-feed-{k+1}", "feed", "PDB", f"esc-{k+1}",
+            hover_motor_a * 1.05, max_motor_a * 1.05, feed_len, 2, 6.0, True,
+            0.45, None, "equal dressing on all arms (symmetry = cancellation)")
+        add(f"phase-{k+1}", "phase", f"esc-{k+1}", f"motor-{k+1}",
+            hover_motor_a, max_motor_a, 0.08, 3, 5.0, False, 0.15,
+            "bullet-4mm" if max_motor_a > 25 else "bullet-3.5mm",
+            "shortest possible; flat triplet against arm")
+
+
+def _trunk_power_nets(add, n_rotors, hover_motor_a, max_motor_a,
+                      hover_bus_a, max_bus_a, feed_len, hub_r_m):
+    import math
+    arm_spacing_m = 2 * math.pi * hub_r_m / max(n_rotors, 1)
+    trunk_sustained = hover_bus_a
+    trunk_peak = max_bus_a
+    trunk_total_len = arm_spacing_m * n_rotors
+
+    add("trunk-bus", "feed", "PDB", "trunk-ring",
+        trunk_sustained, trunk_peak, trunk_total_len, 2, 8.0, True, 0.30,
+        None, f"trunk bus ring, {n_rotors} taps")
+
+    tap_len = 0.08 + hub_r_m * 0.3
+    for k in range(n_rotors):
+        add(f"trunk-tap-{k+1}", "feed", "trunk-ring", f"esc-{k+1}",
+            hover_motor_a * 1.05, max_motor_a * 1.05, tap_len, 2, 6.0, True,
+            0.15, None, f"tap from trunk to arm {k+1}")
+        add(f"phase-{k+1}", "phase", f"esc-{k+1}", f"motor-{k+1}",
+            hover_motor_a, max_motor_a, 0.08, 3, 5.0, False, 0.15,
+            "bullet-4mm" if max_motor_a > 25 else "bullet-3.5mm",
+            "shortest possible; flat triplet against arm")
+
+
+def _distributed_power_nets(add, n_rotors, hover_motor_a, max_motor_a,
+                            hover_bus_a, max_bus_a, feed_len, hub_r_m):
+    import math
+    arm_spacing_m = 2 * math.pi * hub_r_m / max(n_rotors, 1)
+    trunk_len = arm_spacing_m * n_rotors
+
+    add("dist-trunk", "feed", "PDB", "dist-ring",
+        hover_bus_a, max_bus_a, trunk_len, 2, 8.0, True, 0.25,
+        None, f"distribution trunk, {n_rotors} power modules")
+
+    for k in range(n_rotors):
+        pm_len = 0.06 + hub_r_m * 0.2
+        add(f"pm-feed-{k+1}", "feed", "dist-ring", f"pm-{k+1}",
+            hover_motor_a * 1.05, max_motor_a * 1.05, pm_len, 2, 6.0, True,
+            0.10, None, f"power module {k+1} input from trunk")
+        add(f"esc-feed-{k+1}", "feed", f"pm-{k+1}", f"esc-{k+1}",
+            hover_motor_a * 1.05, max_motor_a * 1.05, feed_len * 0.7, 2, 6.0,
+            True, 0.10, None, f"regulated feed from pm-{k+1} to esc-{k+1}")
+        add(f"phase-{k+1}", "phase", f"esc-{k+1}", f"motor-{k+1}",
+            hover_motor_a, max_motor_a, 0.08, 3, 5.0, False, 0.15,
+            "bullet-4mm" if max_motor_a > 25 else "bullet-3.5mm",
+            "shortest possible; flat triplet against arm")
+
+
+def synthesize_harness(
+    design: Design, db, *, topology: str = "star",
+) -> tuple[HarnessDesign, ElectricalSummary]:
+    if topology not in TOPOLOGIES:
+        raise ValueError(
+            f"unknown topology '{topology}'; available: {', '.join(TOPOLOGIES)}"
+        )
+
     s = design.sizing
     v_bus = s.hover_hot_high.bus_voltage.q.to("V").magnitude
     n_rotors = s.n_rotors
@@ -172,7 +242,7 @@ def synthesize_harness(design: Design, db) -> tuple[HarnessDesign, ElectricalSum
 
     battery = db.get(design.selection("battery").component_id)
     dv_budget_total = 0.02 * v_bus
-    harness = HarnessDesign(bus_voltage_v=v_bus)
+    harness = HarnessDesign(bus_voltage_v=v_bus, topology=topology)
 
     def add(name, kind, a, b, sustained, peak, length, conductors, sep_mm,
             twisted, dv_share, preferred_conn=None, notes=""):
@@ -209,14 +279,16 @@ def synthesize_harness(design: Design, db) -> tuple[HarnessDesign, ElectricalSum
     add("mains", "mains", "battery", "power-module/PDB",
         hover_bus_a, max_bus_a, 0.35, 2, 8.0, True, 0.25,
         battery.connector or None, "length minimized; anti-spark")
-    for k in range(n_rotors):
-        add(f"esc-feed-{k+1}", "feed", "PDB", f"esc-{k+1}",
-            hover_motor_a * 1.05, max_motor_a * 1.05, feed_len, 2, 6.0, True,
-            0.45, None, "equal dressing on all arms (symmetry = cancellation)")
-        add(f"phase-{k+1}", "phase", f"esc-{k+1}", f"motor-{k+1}",
-            hover_motor_a, max_motor_a, 0.08, 3, 5.0, False, 0.15,
-            "bullet-4mm" if max_motor_a > 25 else "bullet-3.5mm",
-            "shortest possible; flat triplet against arm")
+
+    if topology == "star":
+        _star_power_nets(add, n_rotors, hover_motor_a, max_motor_a, feed_len)
+    elif topology == "trunk":
+        _trunk_power_nets(add, n_rotors, hover_motor_a, max_motor_a,
+                          hover_bus_a, max_bus_a, feed_len, hub_r_m)
+    else:
+        _distributed_power_nets(add, n_rotors, hover_motor_a, max_motor_a,
+                                hover_bus_a, max_bus_a, feed_len, hub_r_m)
+
     add("fc-power", "aux", "power-module/PDB", "fc", 0.8, 1.5, 0.15, 2, 3.0,
         True, 0.05, "JST-GH", "sense + redundant 5V")
     add("gnss-mast", "signal", "fc", "gnss", 0.2, 0.3, 0.25, 4, 2.0, True, 0.05,
@@ -250,6 +322,15 @@ def synthesize_harness(design: Design, db) -> tuple[HarnessDesign, ElectricalSum
             f"of derated capacity ({df.peak_a:.1f} A peak vs "
             f"{df.rating_a * 0.80:.0f} A derated)"
         )
+
+    shield_checks = rules.check_shielding(harness.nets)
+    for sc in shield_checks:
+        if not sc.ok:
+            harness.warnings.append(
+                f"signal net '{sc.signal_net}' shares routing with "
+                f"'{sc.parallel_power_net}' ({sc.power_current_a:.1f} A peak) "
+                f"— shielding recommended"
+            )
 
     # loop-area ledger -> field at the sensor (worst-case axial superposition)
     harness.loop_total_am2 = sum(n.loop_moment_am2 for n in harness.nets)

@@ -985,6 +985,28 @@ def db_audit(
 
     bench_priority = sorted(comp_prov, key=lambda x: -x["p0_count"])
 
+    COVERAGE_CLASSES = [
+        "5-inch", "7-inch", "10-inch", "13-inch", "15-inch",
+        "18-inch", "22-inch", "28-inch", "heavy-lift",
+    ]
+    COVERAGE_KINDS = ["motor", "esc", "battery", "prop", "fc"]
+
+    class_coverage: dict[str, dict[str, list[str]]] = {
+        vc: {k: [] for k in COVERAGE_KINDS} for vc in COVERAGE_CLASSES
+    }
+    for comp in all_comps:
+        for vc in comp.vehicle_classes:
+            for target_class in COVERAGE_CLASSES:
+                if target_class in vc:
+                    kind = comp.kind if comp.kind in COVERAGE_KINDS else None
+                    if kind:
+                        class_coverage[target_class][kind].append(comp.id)
+    coverage_gaps = []
+    for vc in COVERAGE_CLASSES:
+        for kind in COVERAGE_KINDS:
+            if not class_coverage[vc][kind]:
+                coverage_gaps.append({"class": vc, "kind": kind})
+
     if as_json:
         print(json.dumps({
             "total_components": len(all_comps),
@@ -995,6 +1017,11 @@ def db_audit(
             "measurements": meas_counts,
             "motor_prop_gaps": combo_gaps,
             "bench_priority": [c["id"] for c in bench_priority[:10]],
+            "class_coverage": {
+                vc: {k: ids for k, ids in kinds.items()}
+                for vc, kinds in class_coverage.items()
+            },
+            "coverage_gaps": coverage_gaps,
         }, indent=2, sort_keys=True))
         return
 
@@ -1022,6 +1049,22 @@ def db_audit(
             pct = n / total_params * 100
             color = "red" if level == "P0" else ("yellow" if level == "P1" else "green")
             console.print(f"  [{color}]{level}: {n} params ({pct:.0f}%)[/{color}]")
+
+    console.print("\n[bold]vehicle class coverage[/bold]")
+    t = Table()
+    t.add_column("Class")
+    for k in COVERAGE_KINDS:
+        t.add_column(k, justify="right")
+    for vc in COVERAGE_CLASSES:
+        row = []
+        for k in COVERAGE_KINDS:
+            n = len(class_coverage[vc][k])
+            row.append(f"[green]{n}[/green]" if n else "[red]0[/red]")
+        t.add_row(vc, *row)
+    console.print(t)
+    if coverage_gaps:
+        console.print(f"  [yellow]{len(coverage_gaps)} gaps[/yellow] — "
+                      "add vehicle_classes tags to components to fill")
 
     if bench_priority:
         console.print("\n[bold]bench test priority[/bold] (most P0 params first)")

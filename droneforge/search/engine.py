@@ -83,6 +83,7 @@ class Candidate:
     disc_loading_nm2: float = 0.0
     c_rate_margin: float = 0.0
     boom_f1_hz: float = 0.0
+    availability_score: float = 0.0
     pareto: bool = False
 
     def key(self) -> str:
@@ -133,6 +134,22 @@ def _reserve_time_min(reqs: RequirementSet) -> float:
     return reqs.value("REQ-PWR-004").to("min").magnitude
 
 
+_STATUS_SCORE = {"preferred": 3, "active": 2, "risky": 0}
+
+
+def _component_availability(comp) -> float:
+    score = _STATUS_SCORE.get(comp.status, 0)
+    lt = comp.lead_time_days
+    if lt is not None:
+        if lt <= 7:
+            score += 2
+        elif lt <= 21:
+            score += 1
+    if comp.export_restrictions:
+        score -= 1
+    return score
+
+
 SELECTION_POLICIES = {
     "max_endurance": lambda c: (c.endurance_min, -c.cost_usd, -c.mtow_kg),
     "lowest_mass": lambda c: (-c.mtow_kg, c.endurance_min, -c.cost_usd),
@@ -140,6 +157,7 @@ SELECTION_POLICIES = {
     "highest_margin": lambda c: (c.thrust_ratio, -c.hover_throttle, c.endurance_min),
     "highest_efficiency": lambda c: (c.hover_eff_gfw, c.endurance_min, -c.cost_usd),
     "magnetic_clean": lambda c: (-c.hover_power_w, -c.disc_loading_nm2, c.endurance_min),
+    "availability_first": lambda c: (c.availability_score, c.endurance_min, -c.cost_usd),
 }
 
 
@@ -458,6 +476,9 @@ def _size_candidate(
     )
     cand.c_rate_margin = round(c_margin, 2)
     cand.boom_f1_hz = round(fit.boom.f1_hz, 1) if fit.boom else 0.0
+    cand.availability_score = sum(
+        _component_availability(c) for c in (motor, esc, prop, pack.battery)
+    )
     cand.feasible = not reasons
 
     if cand.feasible:

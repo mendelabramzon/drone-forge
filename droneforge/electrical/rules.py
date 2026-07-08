@@ -122,6 +122,51 @@ FUSE_TABLE: list[FuseSpec] = [
 ]
 
 
+POWER_KINDS = frozenset({"mains", "feed", "phase"})
+SIGNAL_KINDS = frozenset({"signal", "aux"})
+SHIELD_CURRENT_THRESHOLD_A = 5.0
+
+
+class ShieldCheck(NamedTuple):
+    signal_net: str
+    parallel_power_net: str
+    power_current_a: float
+    needs_shield: bool
+    has_shield: bool
+    ok: bool
+
+
+def check_shielding(nets) -> list[ShieldCheck]:
+    power_nets = [n for n in nets if n.kind in POWER_KINDS]
+    signal_nets = [n for n in nets if n.kind in SIGNAL_KINDS]
+    results = []
+    for sig in signal_nets:
+        for pwr in power_nets:
+            if pwr.current_peak_a < SHIELD_CURRENT_THRESHOLD_A:
+                continue
+            shared = _shares_routing_path(sig, pwr)
+            if not shared:
+                continue
+            needs = True
+            results.append(ShieldCheck(
+                signal_net=sig.name, parallel_power_net=pwr.name,
+                power_current_a=pwr.current_peak_a,
+                needs_shield=needs, has_shield=sig.shielded,
+                ok=sig.shielded or not needs,
+            ))
+    return results
+
+
+def _shares_routing_path(sig_net, pwr_net) -> bool:
+    sig_nodes = {sig_net.from_node, sig_net.to_node}
+    pwr_nodes = {pwr_net.from_node, pwr_net.to_node}
+    if sig_nodes & pwr_nodes:
+        return True
+    if "esc" in pwr_net.to_node and "esc" in sig_net.to_node:
+        return True
+    return False
+
+
 def fuse_for(sustained_a: float, peak_a: float,
              headroom: float = 1.25) -> FuseSpec:
     """Select a fuse that won't nuisance-trip at sustained but clears at fault.
