@@ -79,14 +79,14 @@ def test_gate_result_has_structured_checks(db, geomag_design):
     report = run_gates(design, db)
 
     g1 = next(r for r in report.results if r.id == "G1")
-    assert len(g1.checks) == 3
+    assert len(g1.checks) == 5
     for c in g1.checks:
         assert isinstance(c, GateCheck)
         assert c.passed is True
         assert c.measured
 
     g2 = next(r for r in report.results if r.id == "G2")
-    assert len(g2.checks) >= 3
+    assert len(g2.checks) >= 6
     endurance_check = next(c for c in g2.checks if c.name == "endurance")
     assert "min" in endurance_check.measured
     assert endurance_check.passed
@@ -394,7 +394,8 @@ def test_audit_has_requirement_coverage(tmp_path, geomag_mission, geomag_reqs):
     assert rc["covered"] > 0
     assert rc["coverage_pct"] > 0
     assert len(rc["uncovered_ids"]) > 0
-    assert "REQ-PAY-001" in rc["uncovered_ids"]
+    assert "REQ-PAY-001" not in rc["uncovered_ids"]
+    assert "REQ-PRF-002" in rc["uncovered_ids"]
 
 
 # --- FPV scout golden values -------------------------------------------
@@ -689,3 +690,197 @@ def test_new_gates_in_full_report(db, geomag_design):
     assert "G11" in gate_ids
     assert "G12" in gate_ids
     assert report.ok
+
+
+# --- Verification coverage matrix ----------------------------------------
+
+
+def test_coverage_matrix_methods(db, geomag_design):
+    from droneforge.verify.recompute import build_coverage_matrix
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+    report = run_gates(design, db)
+
+    matrix = build_coverage_matrix(design, gates=report)
+    assert matrix.total == 33
+    assert matrix.coverage_pct > 0
+    methods = {e.method for e in matrix.entries}
+    assert "analysis" in methods
+    assert "open" in methods
+
+    for e in matrix.entries:
+        if e.method == "analysis":
+            assert len(e.gates) > 0
+        if e.method == "open":
+            assert len(e.gates) == 0
+
+
+def test_coverage_matrix_card_linkage(db, geomag_design):
+    from droneforge.verify.recompute import build_coverage_matrix
+
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+    report = run_gates(design, db)
+
+    matrix = build_coverage_matrix(design, gates=report)
+
+    pwr001 = next(e for e in matrix.entries if e.req_id == "REQ-PWR-001")
+    assert "analysis" in pwr001.method
+    assert len(pwr001.cards) > 0
+    assert "B1" in pwr001.cards or "B3" in pwr001.cards
+
+    mag001 = next(e for e in matrix.entries if e.req_id == "REQ-MAG-001")
+    assert "analysis" in mag001.method
+    assert "F3" in mag001.cards
+
+    sim001 = next(e for e in matrix.entries if e.req_id == "REQ-SIM-001")
+    assert sim001.method == "open"  # G8 skips (no SITL installed)
+
+
+def test_coverage_matrix_without_gates(db, geomag_design):
+    from droneforge.verify.recompute import build_coverage_matrix
+
+    matrix = build_coverage_matrix(geomag_design)
+    assert matrix.total > 0
+    assert all(e.method in ("open", "test") for e in matrix.entries)
+
+
+def test_coverage_cli_command(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "cov.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    harness, summary = synthesize_harness(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    report = run_gates(design, cdb)
+    (proj / "gates.json").write_text(report.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["requirements", "coverage", str(proj),
+                                  "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+    assert "Verification coverage matrix" in result.output
+    assert "analysis" in result.output
+    assert "coverage:" in result.output
+
+    result_json = runner.invoke(app, ["requirements", "coverage", str(proj),
+                                      "--json", "--db", str(db_path)])
+    assert result_json.exit_code == 0, result_json.output
+    doc = json.loads(result_json.output)
+    assert doc["total"] == 33
+    assert doc["coverage_pct"] > 0
+    assert "analysis" in doc["by_method"]
+    assert len(doc["entries"]) == 33
+
+
+# --- Design lock gate verification ----------------------------------------
+
+
+def test_verify_lock_matching(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "vl.db"
+    from droneforge.core.design import DesignLock
+    from droneforge.core.hashing import content_hash
+    from droneforge.db import ComponentDB
+
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    harness, summary = synthesize_harness(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    report = run_gates(design, cdb)
+    (proj / "gates.json").write_text(report.model_dump_json(indent=2))
+
+    lock = DesignLock(
+        design_hash=design.design_hash(), generator="test",
+        mission_hash=content_hash(geomag_mission.model_dump(mode="json")),
+        db_snapshot=cdb.snapshot_hash(),
+        template=design.template, template_version=design.template_version,
+        created_utc="2026-01-01T00:00:00+00:00",
+    )
+    (proj / "design.lock").write_text(lock.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["verify-lock", str(proj),
+                                  "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+    assert "reproduce exactly" in result.output or "deterministic" in result.output
+
+
+def test_verify_lock_hash_mismatch(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "vlm.db"
+    from droneforge.core.design import DesignLock
+    from droneforge.db import ComponentDB
+
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    harness, summary = synthesize_harness(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    report = run_gates(design, cdb)
+    (proj / "gates.json").write_text(report.model_dump_json(indent=2))
+
+    lock = DesignLock(
+        design_hash="wrong_hash", generator="test",
+        mission_hash="wrong", db_snapshot=cdb.snapshot_hash(),
+        template=design.template, template_version=design.template_version,
+        created_utc="2026-01-01T00:00:00+00:00",
+    )
+    (proj / "design.lock").write_text(lock.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["verify-lock", str(proj),
+                                  "--db", str(db_path)])
+    assert result.exit_code == 1
+    assert "does NOT match" in result.output
+
+
+def test_verify_lock_json_output(tmp_path, geomag_mission, geomag_reqs):
+    db_path = tmp_path / "vlj.db"
+    from droneforge.core.design import DesignLock
+    from droneforge.core.hashing import content_hash
+    from droneforge.db import ComponentDB
+
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    harness, summary = synthesize_harness(design, cdb)
+    design = design.model_copy(update={"electrical": summary})
+
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    report = run_gates(design, cdb)
+    (proj / "gates.json").write_text(report.model_dump_json(indent=2))
+
+    lock = DesignLock(
+        design_hash=design.design_hash(), generator="test",
+        mission_hash=content_hash(geomag_mission.model_dump(mode="json")),
+        db_snapshot=cdb.snapshot_hash(),
+        template=design.template, template_version=design.template_version,
+        created_utc="2026-01-01T00:00:00+00:00",
+    )
+    (proj / "design.lock").write_text(lock.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["verify-lock", str(proj), "--json",
+                                  "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+    doc = json.loads(result.output)
+    assert doc["ok"] is True
+    assert doc["hash_match"] is True
+    assert doc["gate_diffs"] == []

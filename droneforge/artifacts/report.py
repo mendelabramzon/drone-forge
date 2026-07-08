@@ -134,23 +134,36 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         for e in audit_provenance(design, db) if e["provenance"] == "P0"
     ]
 
-    req_to_gates: dict[str, list[str]] = {}
-    for g in gates.results:
-        for rid in g.requirement_ids:
-            req_to_gates.setdefault(rid, []).append(g.id)
-    all_reqs = design.requirements.requirements
-    covered = [r for r in all_reqs if r.id in req_to_gates]
-    uncovered = [r for r in all_reqs if r.id not in req_to_gates]
-    cov_pct = len(covered) / len(all_reqs) * 100 if all_reqs else 0
+    from droneforge.core.testlog import TestLog
+    from droneforge.verify.recompute import build_coverage_matrix
+
+    testlog_for_matrix = testlog if testlog else TestLog()
+    matrix = build_coverage_matrix(design, gates=gates, testlog=testlog_for_matrix)
+    METHOD_LABEL = {
+        "analysis": "A", "test": "T", "analysis+test": "A+T",
+        "simulation": "S", "open": "—",
+    }
+    cov_rows, cov_cls = [], []
+    for e in matrix.entries:
+        cov_rows.append([
+            e.req_id, e.name, e.category,
+            METHOD_LABEL.get(e.method, e.method),
+            ", ".join(e.gates) or "—",
+            ", ".join(e.cards) or "—",
+            e.card_status or "—",
+            e.margin or "—",
+        ])
+        cov_cls.append("p0" if e.method == "open" else "")
     coverage_section = (
-        "<h2>Requirement coverage</h2>"
-        f"<p>{len(covered)}/{len(all_reqs)} requirements ({cov_pct:.0f}%) "
-        "verified by gate analysis.</p>"
+        "<h2>Verification coverage matrix</h2>"
+        "<p class='small'>A = analysis (gate), T = test (bench/flight card), "
+        "S = simulation (SITL), A+T = both analysis and test. "
+        f"Coverage: {matrix.coverage_pct:.0f}% "
+        f"({matrix.total - matrix.by_method.get('open', 0)}/{matrix.total}).</p>"
+        + table(["ID", "Requirement", "Category", "Method", "Gates",
+                 "Cards", "Card status", "Margin"],
+                cov_rows, cov_cls)
     )
-    if uncovered:
-        uncov_rows = [[r.id, r.name, r.category.value] for r in uncovered]
-        coverage_section += table(["ID", "Name", "Category"], uncov_rows,
-                                  ["p0"] * len(uncov_rows))
 
     waiver_section = ""
     if waivers and waivers.active():

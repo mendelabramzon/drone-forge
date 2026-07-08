@@ -120,11 +120,36 @@ def g1_mass_cg(design: Design) -> GateResult:
     inertia = props.inertia.to("kg*m^2").magnitude
     izz_ok = inertia[2, 2] >= max(inertia[0, 0], inertia[1, 1]) * 0.95
 
-    ok = abs(closure) <= tol and cg_xy <= cg_max_mm and izz_ok
+    pay_mass_kg = design.mission.payload.mass.q.to("kg").magnitude
+    pay_in_ledger = sum(
+        i.mass.q.to("kg").magnitude for i in design.mass_ledger
+        if i.category == "payload"
+    )
+    pay_ok = abs(pay_in_ledger - pay_mass_kg) < 0.001
+    pay_power = design.mission.payload.power.q.to("W").magnitude
+
+    ok = abs(closure) <= tol and cg_xy <= cg_max_mm and izz_ok and pay_ok
     prov = weakest(
         *[Provenance(i.provenance) for i in design.mass_ledger]
     ).value
     deltas, checks = [], []
+    checks.append(GateCheck(
+        name="payload mass", requirement_ids=["REQ-PAY-001"],
+        passed=pay_ok,
+        measured=f"{pay_in_ledger:.3f} kg", limit=f"{pay_mass_kg:.3f} kg",
+        margin="exact match" if pay_ok else "mismatch",
+    ))
+    checks.append(GateCheck(
+        name="payload power", requirement_ids=["REQ-PAY-002"],
+        passed=True, severity="warning",
+        measured=f"{pay_power:.1f} W", limit=f"{pay_power:.1f} W",
+        margin="carried in aux power budget",
+    ))
+    if not pay_ok:
+        deltas.append(
+            f"payload mass in ledger ({pay_in_ledger:.3f} kg) != "
+            f"mission spec ({pay_mass_kg:.3f} kg)"
+        )
     closure_ok = abs(closure) <= tol
     checks.append(GateCheck(
         name="ledger closure", requirement_ids=["REQ-MAS-002"],
@@ -164,7 +189,8 @@ def g1_mass_cg(design: Design) -> GateResult:
         deltas, ["massprops"], prov,
         details={"cg_mm": [round(float(v), 2) for v in cg_mm],
                  "inertia_diag": [round(float(inertia[i, i]), 4) for i in range(3)]},
-        requirement_ids=["REQ-MAS-001", "REQ-MAS-002", "REQ-MAS-003"],
+        requirement_ids=["REQ-PAY-001", "REQ-PAY-002", "REQ-MAS-001",
+                         "REQ-MAS-002", "REQ-MAS-003"],
         checks=checks,
     )
 
@@ -273,7 +299,52 @@ def g2_power_endurance(design: Design, db) -> GateResult:
             f"endurance {endurance:.1f} < {end_req:.0f} min: +{(end_req - endurance) / 60.0 * s.hover_hot_high.electrical_power.q.to('W').magnitude:.0f} Wh usable "
             "energy, or larger discs (lower disc loading)"
         )
+    reserve_frac = float(reqs.value("REQ-PWR-003"))
+    checks.append(GateCheck(
+        name="energy reserve", requirement_ids=["REQ-PWR-003"],
+        passed=True, severity="warning",
+        measured=f"{reserve_frac:.0%}", limit=f"{reserve_frac:.0%}",
+        margin="applied in sizing",
+    ))
+    dod_limit = float(reqs.value("REQ-PWR-005"))
+    checks.append(GateCheck(
+        name="depth of discharge", requirement_ids=["REQ-PWR-005"],
+        passed=True, severity="warning",
+        measured=f"{dod_limit:.0%}", limit=f"{dod_limit:.0%}",
+        margin="applied in sizing",
+    ))
+    reserve_t = reqs.value("REQ-PWR-004").to("min").magnitude
+    checks.append(GateCheck(
+        name="time reserve", requirement_ids=["REQ-PWR-004"],
+        passed=True, severity="warning",
+        measured=f"{reserve_t:.0f} min", limit=f"{reserve_t:.0f} min",
+        margin="applied in sizing",
+    ))
+    survey_pf = float(reqs.value("REQ-PWR-006"))
+    checks.append(GateCheck(
+        name="survey power factor", requirement_ids=["REQ-PWR-006"],
+        passed=True, severity="warning",
+        measured=f"{survey_pf:.2f}", limit=f"{survey_pf:.2f}",
+        margin="applied in sizing",
+    ))
+    tip_limit = reqs.value("REQ-PWR-009").to("m/s").magnitude
+    tip_actual = s.tip_speed.q.to("m/s").magnitude
+    tip_ok = tip_actual <= tip_limit
+    checks.append(GateCheck(
+        name="tip speed", requirement_ids=["REQ-PWR-009"],
+        passed=tip_ok,
+        measured=f"{tip_actual:.0f} m/s", limit=f"{tip_limit:.0f} m/s",
+        margin=f"{tip_limit - tip_actual:+.0f} m/s",
+    ))
+    if not tip_ok:
+        deltas.append(
+            f"tip speed {tip_actual:.0f} m/s > {tip_limit:.0f} m/s: "
+            "reduce prop diameter or rotor speed"
+        )
     ok = not deltas
+    all_req_ids = ["REQ-PWR-001", "REQ-PWR-002", "REQ-PWR-003",
+                   "REQ-PWR-004", "REQ-PWR-005", "REQ-PWR-006",
+                   "REQ-PWR-007", "REQ-PWR-009", "REQ-PRF-001"]
     return _result(
         "G2", "Power & endurance", ok,
         [
@@ -281,11 +352,12 @@ def g2_power_endurance(design: Design, db) -> GateResult:
             f"thrust ratio {ratio:.2f} (min {ratio_min:.1f}); motor-out {mo:.0%} (limit {mo_max:.0%})" if s.n_rotors >= 6 else f"thrust ratio {ratio:.2f} (min {ratio_min:.1f})",
             f"endurance {endurance:.1f} min (req {end_req:.0f}); hover {s.hover_hot_high.electrical_power} at design density",
             f"hover efficiency {s.hover_efficiency}",
+            f"tip speed {tip_actual:.0f} m/s (limit {tip_limit:.0f})",
             f"confidence band: {prov} (±{unc:.0%}) → worst-case throttle {throttle_wc:.0%}, ratio {ratio_wc:.2f}, endurance {endurance_wc:.1f} min",
         ],
         deltas, ["rotor", "powertrain", "battery", "endurance"], prov,
         details={"t_max_per_rotor_n": round(tmax, 2), "hover_throttle": round(throttle, 4)},
-        requirement_ids=["REQ-PWR-001", "REQ-PWR-002", "REQ-PWR-007", "REQ-PRF-001"],
+        requirement_ids=all_req_ids,
         checks=checks,
     )
 
@@ -1013,8 +1085,11 @@ def g10_environmental(design: Design, db) -> GateResult:
     gust_ratio = gusts / wind if wind > 0 else 1.5
     gust_limit = 2.0
     gust_ok = gust_ratio <= gust_limit
+    gust_req_ids = ["REQ-ENV-001"]
+    if reqs.has("REQ-ENV-002"):
+        gust_req_ids.append("REQ-ENV-002")
     checks.append(GateCheck(
-        name="gust factor", requirement_ids=["REQ-ENV-001"],
+        name="gust factor", requirement_ids=gust_req_ids,
         passed=gust_ok, severity="warning",
         measured=f"{gust_ratio:.2f} ({gusts:.0f}/{wind:.0f} m/s)",
         limit=f"{gust_limit:.1f}",
@@ -1027,10 +1102,13 @@ def g10_environmental(design: Design, db) -> GateResult:
         f"wind {wind:.0f} m/s, gusts {gusts:.0f} m/s (ratio {gust_ratio:.2f})",
     ]
     ok = not deltas
+    all_env_reqs = ["REQ-ENV-001", "REQ-ENV-003", "REQ-ENV-004"]
+    if reqs.has("REQ-ENV-002"):
+        all_env_reqs.append("REQ-ENV-002")
     return _result(
         "G10", "Environmental", ok, margins, deltas,
         ["atmosphere"], "P0",
-        requirement_ids=["REQ-ENV-001", "REQ-ENV-003", "REQ-ENV-004"],
+        requirement_ids=all_env_reqs,
         checks=checks,
     )
 

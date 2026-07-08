@@ -1678,6 +1678,109 @@ def requirements_report(
     )
 
 
+@req_app.command("coverage")
+def requirements_coverage(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Verification coverage matrix: how each requirement is verified (analysis, test, simulation, open)."""
+    from droneforge.core.testlog import TestLog
+    from droneforge.verify.gates import GateReport
+    from droneforge.verify.recompute import build_coverage_matrix
+
+    design = _load_design(project)
+    gpath = project / "gates.json"
+    gates = GateReport.model_validate_json(gpath.read_text()) if gpath.exists() else None
+    testlog = TestLog.load(project)
+    matrix = build_coverage_matrix(design, gates=gates, testlog=testlog)
+
+    if as_json:
+        print(json.dumps({
+            "total": matrix.total,
+            "by_method": matrix.by_method,
+            "coverage_pct": round(matrix.coverage_pct, 1),
+            "entries": [e.model_dump() for e in matrix.entries],
+        }, indent=2))
+        return
+
+    METHOD_COLORS = {
+        "analysis": "green",
+        "test": "cyan",
+        "analysis+test": "bold green",
+        "simulation": "blue",
+        "open": "yellow",
+    }
+
+    t = Table(title="Verification coverage matrix")
+    for col in ("ID", "Requirement", "Category", "Method", "Gates", "Cards",
+                "Card status", "Margin"):
+        t.add_column(col)
+    for e in matrix.entries:
+        color = METHOD_COLORS.get(e.method, "white")
+        card_color = {"pass": "green", "out_of_band": "red",
+                      "pending": "yellow"}.get(e.card_status, "dim")
+        t.add_row(
+            e.req_id, e.name, e.category,
+            f"[{color}]{e.method}[/{color}]",
+            ", ".join(e.gates) or "—",
+            ", ".join(e.cards) or "—",
+            f"[{card_color}]{e.card_status or '—'}[/{card_color}]",
+            e.margin or "—",
+        )
+    console.print(t)
+    console.print()
+
+    for method, count in sorted(matrix.by_method.items()):
+        color = METHOD_COLORS.get(method, "white")
+        console.print(f"  [{color}]{method}[/{color}]: {count}")
+    console.print()
+
+    cov_color = "green" if matrix.coverage_pct == 100 else "yellow"
+    console.print(
+        f"[bold]coverage:[/bold] [{cov_color}]{matrix.coverage_pct:.0f}%[/{cov_color}] "
+        f"({matrix.total - matrix.by_method.get('open', 0)}/{matrix.total} "
+        f"requirements verified)"
+    )
+
+
+@app.command(name="verify-lock")
+def verify_lock_cmd(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Verify that design.lock reproduces the same gates — deterministic reproducibility check."""
+    from droneforge.verify.recompute import verify_lock
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+    with console.status("[bold]re-running gates from design.lock…[/bold]"):
+        result = verify_lock(design, cdb, project_path=project)
+
+    if as_json:
+        print(json.dumps(result.model_dump(), indent=2))
+        return
+
+    if result.hash_match:
+        console.print("[green]design hash matches lock[/green]")
+    else:
+        console.print("[red]design hash does NOT match lock[/red]")
+
+    if result.gate_diffs:
+        console.print(f"\n[red]{len(result.gate_diffs)} gate difference(s):[/red]")
+        for d in result.gate_diffs:
+            console.print(f"  [yellow]• {d}[/yellow]")
+    elif result.ok:
+        console.print("[green]all gates reproduce exactly — design is deterministic[/green]")
+
+    for note in result.notes:
+        console.print(f"  [dim]{note}[/dim]")
+
+    if not result.ok:
+        raise typer.Exit(1)
+
+
 @app.command()
 def sensitivity(
     project: Path,
