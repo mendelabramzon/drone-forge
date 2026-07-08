@@ -139,6 +139,7 @@ SELECTION_POLICIES = {
     "lowest_cost": lambda c: (-c.cost_usd, c.endurance_min, -c.mtow_kg),
     "highest_margin": lambda c: (c.thrust_ratio, -c.hover_throttle, c.endurance_min),
     "highest_efficiency": lambda c: (c.hover_eff_gfw, c.endurance_min, -c.cost_usd),
+    "magnetic_clean": lambda c: (-c.hover_power_w, -c.disc_loading_nm2, c.endurance_min),
 }
 
 
@@ -480,3 +481,48 @@ def _pareto(cands: list[Candidate]) -> list[Candidate]:
         if not dominated:
             out.append(a)
     return sorted(out, key=lambda c: -c.endurance_min)
+
+
+def fix_deltas(c: Candidate, reqs) -> list[str]:
+    """Compute actionable fix suggestions for a failed candidate."""
+    if c.feasible or not c.fail_reasons:
+        return []
+
+    fixes: list[str] = []
+    for reason in c.fail_reasons:
+        if "hover throttle" in reason and c.hover_throttle > 0:
+            throttle_max = float(reqs.value("REQ-PWR-001"))
+            excess_frac = (c.hover_throttle - throttle_max) / c.hover_throttle
+            mass_kg = c.mtow_kg * excess_frac
+            fixes.append(f"reduce mass by ~{mass_kg:.1f} kg, or use larger props")
+        elif "endurance" in reason and c.endurance_min > 0:
+            end_req = reqs.value("REQ-PRF-001").to("min").magnitude
+            deficit = end_req - c.endurance_min
+            pct = deficit / c.endurance_min * 100
+            fixes.append(f"need +{deficit:.1f} min (+{pct:.0f}% energy)")
+        elif "MTOW" in reason and "cap" in reason:
+            mtow_cap = reqs.value("REQ-MAS-001").to("kg").magnitude
+            excess = c.mtow_kg - mtow_cap
+            fixes.append(f"over cap by {excess:.2f} kg — lighter components or fewer rotors")
+        elif "thrust ratio" in reason:
+            ratio_min = float(reqs.value("REQ-PWR-002"))
+            if c.thrust_ratio > 0:
+                shortfall = (ratio_min - c.thrust_ratio) / c.thrust_ratio * 100
+                fixes.append(f"thrust ratio {shortfall:.0f}% short — higher-kv motor or bigger props")
+        elif "tip speed" in reason:
+            fixes.append("lower-pitch props or smaller diameter")
+        elif "C-rate" in reason:
+            fixes.append("higher C-rating pack or lower hover current")
+        elif "ESC" in reason:
+            fixes.append("higher-rated ESC or lower max-continuous motor current")
+        elif "motor-out" in reason:
+            fixes.append("more rotors, or higher per-rotor max thrust")
+        elif "template range" in reason.lower() or "outside template" in reason.lower():
+            fixes.append("different template or lighter build")
+        elif "chain infeasible" in reason:
+            fixes.append("motor/prop/battery electrically incompatible at this voltage")
+        elif "DFM" in reason:
+            fixes.append("template manufacturing constraint — see DFM detail")
+        else:
+            fixes.append(reason)
+    return fixes

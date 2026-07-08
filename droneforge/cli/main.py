@@ -1752,6 +1752,7 @@ def rejected(
 
     from droneforge.compiler import compile_requirements
     from droneforge.search import run_search
+    from droneforge.search.engine import fix_deltas
 
     cdb = _open_db(db)
     mission = _load_mission(project)
@@ -1778,6 +1779,7 @@ def rejected(
             ],
             "near_misses": [
                 {"key": c.key(), "reasons": c.fail_reasons,
+                 "fixes": fix_deltas(c, reqs),
                  "endurance_min": c.endurance_min, "mtow_kg": c.mtow_kg}
                 for c in near_misses[:limit]
             ],
@@ -1803,11 +1805,14 @@ def rejected(
         t = Table()
         t.add_column("Candidate")
         t.add_column("Blocker")
+        t.add_column("Fix")
         t.add_column("Endurance", justify="right")
         t.add_column("MTOW", justify="right")
         for c in near_misses[:limit]:
+            fixes = fix_deltas(c, reqs)
             t.add_row(
                 c.key(), c.fail_reasons[0],
+                fixes[0] if fixes else "—",
                 f"{c.endurance_min:.1f} min" if c.endurance_min > 0 else "—",
                 f"{c.mtow_kg:.2f} kg",
             )

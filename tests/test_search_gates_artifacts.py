@@ -149,3 +149,32 @@ def test_g5_esc_protocol_warning_for_low_kv(db, geomag_design):
         if esc.control != "FOC":
             assert proto_check is not None, "low-kv + non-FOC should warn"
             assert proto_check.severity == "warning"
+
+
+def test_magnetic_clean_policy(db, geomag_mission, geomag_reqs):
+    from droneforge.search.engine import SELECTION_POLICIES
+    assert "magnetic_clean" in SELECTION_POLICIES
+    res = run_search(db, geomag_mission, geomag_reqs, policy="magnetic_clean")
+    assert res.detail is not None
+    w = res.detail.candidate
+    assert w.hover_power_w > 0
+
+
+def test_fix_deltas_near_miss(db, geomag_mission, geomag_reqs):
+    from droneforge.search.engine import fix_deltas
+    res = run_search(db, geomag_mission, geomag_reqs)
+    failed = [c for c in res.candidates if not c.feasible and c.fail_reasons]
+    near = [c for c in failed if len(c.fail_reasons) == 1]
+    if near:
+        fixes = fix_deltas(near[0], geomag_reqs)
+        assert len(fixes) == 1
+        assert isinstance(fixes[0], str)
+        assert len(fixes[0]) > 5
+
+
+def test_fix_deltas_feasible_returns_empty(db, geomag_mission, geomag_reqs):
+    from droneforge.search.engine import fix_deltas
+    res = run_search(db, geomag_mission, geomag_reqs)
+    feasible = [c for c in res.candidates if c.feasible]
+    if feasible:
+        assert fix_deltas(feasible[0], geomag_reqs) == []
