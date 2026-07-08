@@ -178,3 +178,17 @@ def test_fix_deltas_feasible_returns_empty(db, geomag_mission, geomag_reqs):
     feasible = [c for c in res.candidates if c.feasible]
     if feasible:
         assert fix_deltas(feasible[0], geomag_reqs) == []
+
+
+def test_g2_confidence_bands(db, geomag_design):
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+    from droneforge.verify.gates import g2_power_endurance
+    result = g2_power_endurance(design, db)
+    for check in result.checks:
+        if check.name in ("hover throttle", "thrust ratio", "endurance", "motor-out demand"):
+            assert check.confidence, f"{check.name} should have confidence band"
+            assert "worst-case" in check.confidence
+            assert "P0" in check.confidence
+    assert any("confidence band" in m for m in result.margins)

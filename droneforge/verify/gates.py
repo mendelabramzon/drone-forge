@@ -29,6 +29,14 @@ from droneforge.kernels import frequency, massprops, powertrain, structure, ther
 G0 = 9.80665
 
 
+PROVENANCE_UNCERTAINTY = {
+    "P0": 0.10,
+    "P1": 0.05,
+    "P2": 0.02,
+    "P3": 0.01,
+}
+
+
 class GateCheck(BaseModel):
     """One sub-check within a gate — structured margin data for traceability."""
     model_config = ConfigDict(extra="forbid")
@@ -38,6 +46,7 @@ class GateCheck(BaseModel):
     measured: str = ""
     limit: str = ""
     margin: str = ""
+    confidence: str = ""
     severity: Literal["blocker", "warning", "open_item"] = "blocker"
     detail: str = ""
 
@@ -163,15 +172,18 @@ def g1_mass_cg(design: Design) -> GateResult:
 # --- G2 ------------------------------------------------------------------
 
 
-def _t_max_n(design: Design, db) -> float:
+def _t_max_n(design: Design, db, uncertainty: float = 0.0) -> float:
     motor = db.get(design.selection("motor").component_id)
     prop = db.get(design.selection("prop").component_id)
     battery = db.get(design.selection("battery").component_id)
     series = design.selection("battery").qty
+    kv = motor.kv.q * (1 - uncertainty)
+    r_phase = motor.r_phase.q * (1 + uncertainty)
+    i0 = motor.i0.q * (1 + uncertainty)
     return powertrain.max_thrust_at_voltage(
         rho=design.sizing.rho_design.q, prop_diameter=prop.diameter.q,
-        c_t=prop.c_t, c_p=prop.c_p, kv=motor.kv.q, r_phase=motor.r_phase.q,
-        i0=motor.i0.q, bus_voltage=qty(battery.v_nominal * series, "V"),
+        c_t=prop.c_t, c_p=prop.c_p, kv=kv, r_phase=r_phase,
+        i0=i0, bus_voltage=qty(battery.v_nominal * series, "V"),
         max_current=motor.max_current.q, max_power=motor.max_power.q,
     ).magnitude
 
@@ -197,6 +209,21 @@ def g2_power_endurance(design: Design, db) -> GateResult:
     prov = weakest(
         motor.kv.provenance, motor.r_phase.provenance, motor.i0.provenance
     ).value
+    unc = PROVENANCE_UNCERTAINTY.get(prov, 0.10)
+    tmax_wc = _t_max_n(design, db, uncertainty=unc)
+    throttle_wc = t_hover / tmax_wc
+    ratio_wc = tmax_wc / t_hover
+    mo_wc = (
+        s.mtow.q.to("kg").magnitude * G0 / (s.n_rotors - 1) / tmax_wc
+        if s.n_rotors >= 6 else 0.0
+    )
+    end_scale = tmax_wc / tmax if tmax > 0 else 1.0
+    endurance_wc = endurance * end_scale
+
+    def _conf(nominal, worst, limit, higher_is_better):
+        if higher_is_better:
+            return f"worst-case {worst:.2f} vs limit {limit:.2f} ({prov} ±{unc:.0%})"
+        return f"worst-case {worst:.0%} vs limit {limit:.0%} ({prov} ±{unc:.0%})"
 
     deltas, checks = [], []
     thr_ok = throttle <= thr_max
@@ -205,6 +232,7 @@ def g2_power_endurance(design: Design, db) -> GateResult:
         passed=thr_ok,
         measured=f"{throttle:.0%}", limit=f"{thr_max:.0%}",
         margin=f"{(thr_max - throttle) / thr_max:+.0%}",
+        confidence=f"worst-case {throttle_wc:.0%} vs limit {thr_max:.0%} ({prov} ±{unc:.0%})",
     ))
     if not thr_ok:
         deltas.append(
@@ -217,6 +245,7 @@ def g2_power_endurance(design: Design, db) -> GateResult:
         passed=ratio_ok,
         measured=f"{ratio:.2f}", limit=f"{ratio_min:.1f}",
         margin=f"{ratio - ratio_min:+.2f}",
+        confidence=f"worst-case {ratio_wc:.2f} vs limit {ratio_min:.1f} ({prov} ±{unc:.0%})",
     ))
     if not ratio_ok:
         deltas.append(f"thrust ratio {ratio:.2f} < {ratio_min:.1f}")
@@ -227,6 +256,7 @@ def g2_power_endurance(design: Design, db) -> GateResult:
             passed=mo_ok,
             measured=f"{mo:.0%}", limit=f"{mo_max:.0%}",
             margin=f"{(mo_max - mo) / mo_max:+.0%}",
+            confidence=f"worst-case {mo_wc:.0%} vs limit {mo_max:.0%} ({prov} ±{unc:.0%})",
         ))
         if not mo_ok:
             deltas.append(f"motor-out demand {mo:.0%} of max thrust > {mo_max:.0%}")
@@ -236,6 +266,7 @@ def g2_power_endurance(design: Design, db) -> GateResult:
         passed=end_ok,
         measured=f"{endurance:.1f} min", limit=f"{end_req:.0f} min",
         margin=f"{endurance - end_req:+.1f} min",
+        confidence=f"worst-case {endurance_wc:.1f} min vs limit {end_req:.0f} min ({prov} ±{unc:.0%})",
     ))
     if not end_ok:
         deltas.append(
@@ -250,6 +281,7 @@ def g2_power_endurance(design: Design, db) -> GateResult:
             f"thrust ratio {ratio:.2f} (min {ratio_min:.1f}); motor-out {mo:.0%} (limit {mo_max:.0%})" if s.n_rotors >= 6 else f"thrust ratio {ratio:.2f} (min {ratio_min:.1f})",
             f"endurance {endurance:.1f} min (req {end_req:.0f}); hover {s.hover_hot_high.electrical_power} at design density",
             f"hover efficiency {s.hover_efficiency}",
+            f"confidence band: {prov} (±{unc:.0%}) → worst-case throttle {throttle_wc:.0%}, ratio {ratio_wc:.2f}, endurance {endurance_wc:.1f} min",
         ],
         deltas, ["rotor", "powertrain", "battery", "endurance"], prov,
         details={"t_max_per_rotor_n": round(tmax, 2), "hover_throttle": round(throttle, 4)},
