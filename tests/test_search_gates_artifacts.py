@@ -90,3 +90,62 @@ def test_harness_rules(db, geomag_design):
     assert len(feeds) == 6
     assert all(f.twisted for f in feeds)
     assert summary.b_at_sensor is not None  # magnetic_clean mission
+
+
+def test_g4_prop_tip_clearance(db, geomag_design):
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+    from droneforge.verify.gates import g4_frequency
+    result = g4_frequency(design, db)
+    tip_check = next(
+        (c for c in result.checks if c.name == "prop tip clearance"), None
+    )
+    assert tip_check is not None, "G4 should include prop tip clearance check"
+    assert tip_check.passed, f"geomag tip clearance should pass: {tip_check.margin}"
+    assert tip_check.severity == "warning"
+
+
+def test_g5_fc_pwm_outputs(db, geomag_design):
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+    from droneforge.verify.gates import g5_electrical
+    result = g5_electrical(design, db)
+    pwm_check = next(
+        (c for c in result.checks if c.name == "FC PWM outputs"), None
+    )
+    assert pwm_check is not None, "G5 should include FC PWM outputs check"
+    assert pwm_check.passed
+    assert "14" in pwm_check.measured  # Cube Orange has 14 PWM outputs
+
+
+def test_g5_fc_firmware(db, geomag_design):
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+    from droneforge.verify.gates import g5_electrical
+    result = g5_electrical(design, db)
+    fw_check = next(
+        (c for c in result.checks if c.name == "FC firmware"), None
+    )
+    assert fw_check is not None, "G5 should include FC firmware check"
+    assert fw_check.passed
+
+
+def test_g5_esc_protocol_warning_for_low_kv(db, geomag_design):
+    design = geomag_design
+    harness, summary = synthesize_harness(design, db)
+    design = design.model_copy(update={"electrical": summary})
+    from droneforge.verify.gates import g5_electrical
+    result = g5_electrical(design, db)
+    proto_check = next(
+        (c for c in result.checks if c.name == "ESC protocol"), None
+    )
+    motor = db.get(design.selection("motor").component_id)
+    kv = motor.kv.q.to("rpm/V").magnitude
+    if kv < 200:
+        esc = db.get(design.selection("esc").component_id)
+        if esc.control != "FOC":
+            assert proto_check is not None, "low-kv + non-FOC should warn"
+            assert proto_check.severity == "warning"

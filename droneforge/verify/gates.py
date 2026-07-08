@@ -411,6 +411,36 @@ def g4_frequency(design: Design, db) -> GateResult:
     ))
     if not floor_ok:
         deltas.append(f"boom mode {f1:.1f} Hz below 12 Hz control floor: stiffen")
+
+    n = design.sizing.n_rotors
+    prop_d_m = prop.diameter.q.to("m").magnitude
+    r_circle = float(design.template_params.get("motor_circle_radius_mm", 0)) / 1000.0
+    if r_circle > 0 and n >= 3:
+        import math
+        spacing = 2.0 * r_circle * math.sin(math.pi / n)
+        tip_gap = spacing - prop_d_m
+        tip_defl = float(design.template_params.get("boom_tip_deflection_mm", 0)) / 1000.0
+        effective_gap = tip_gap - 2.0 * tip_defl
+        min_gap = prop_d_m * 0.05
+        gap_ok = effective_gap >= min_gap
+        checks.append(GateCheck(
+            name="prop tip clearance", requirement_ids=["REQ-STR-002"],
+            passed=gap_ok, severity="warning",
+            measured=f"{effective_gap * 1000:.0f} mm",
+            limit=f"{min_gap * 1000:.0f} mm (5% of prop diameter)",
+            margin=f"{(effective_gap - min_gap) * 1000:+.0f} mm",
+        ))
+        margins.append(
+            f"prop tip clearance {effective_gap * 1000:.0f} mm "
+            f"(spacing {spacing * 1000:.0f} mm, prop {prop_d_m * 1000:.0f} mm, "
+            f"deflection {tip_defl * 1000:.0f} mm each)"
+        )
+        if not gap_ok:
+            deltas.append(
+                f"prop tip clearance {effective_gap * 1000:.0f} mm < "
+                f"{min_gap * 1000:.0f} mm: smaller props or wider motor circle"
+            )
+
     return _result(
         "G4", "Frequency placement", not deltas, margins, deltas,
         ["frequency", "structure"], prov,
@@ -555,6 +585,59 @@ def g5_electrical(design: Design, db) -> GateResult:
 
     for w in harness.warnings:
         margins.append(f"note: {w}")
+
+    try:
+        fc = db.get(design.selection("fc").component_id)
+        n_rotors = design.sizing.n_rotors
+        pwm_ok = fc.pwm_outputs >= n_rotors
+        checks.append(GateCheck(
+            name="FC PWM outputs", requirement_ids=["REQ-ELC-001"],
+            passed=pwm_ok,
+            measured=f"{fc.pwm_outputs} outputs",
+            limit=f"{n_rotors} rotors",
+            margin=f"{fc.pwm_outputs - n_rotors:+d} spare",
+        ))
+        if not pwm_ok:
+            deltas.append(
+                f"FC {fc.mpn} has {fc.pwm_outputs} PWM outputs but "
+                f"{n_rotors} rotors need {n_rotors}: upgrade FC"
+            )
+        margins.append(
+            f"FC {fc.mpn}: {fc.pwm_outputs} PWM outputs for {n_rotors} rotors"
+        )
+
+        fw_ok = fc.firmware in ("both", "ardupilot")
+        checks.append(GateCheck(
+            name="FC firmware", requirement_ids=[],
+            passed=fw_ok, severity="warning",
+            measured=fc.firmware,
+            limit="ardupilot or both",
+            margin="compatible" if fw_ok else "incompatible",
+        ))
+        if not fw_ok:
+            margins.append(
+                f"FC firmware {fc.firmware} — ArduPilot param generation may not apply"
+            )
+    except KeyError:
+        pass
+
+    esc_ctrl = esc.control
+    motor = db.get(design.selection("motor").component_id)
+    kv = motor.kv.q.to("rpm/V").magnitude
+    foc_recommended = kv < 200
+    if foc_recommended and esc_ctrl not in ("FOC",):
+        checks.append(GateCheck(
+            name="ESC protocol", requirement_ids=[],
+            passed=True, severity="warning",
+            measured=esc_ctrl,
+            limit="FOC recommended for low-kv motors",
+            margin=f"kv={kv:.0f} (FOC threshold: <200)",
+            detail=f"Motor kv {kv:.0f} — FOC ESCs provide better "
+                   "efficiency and smoother control for low-kv motors",
+        ))
+        margins.append(
+            f"ESC protocol {esc_ctrl} on kv {kv:.0f} motor — FOC recommended"
+        )
 
     prov = battery.r_int.provenance.value
     return _result(
