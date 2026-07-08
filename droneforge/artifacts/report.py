@@ -72,10 +72,38 @@ def _measured_section(design: Design, testlog) -> str:
     )
 
 
+def _supply_chain_section(supply_chain) -> str:
+    if not supply_chain:
+        return ""
+    rows, cls = [], []
+    singles = 0
+    for r in supply_chain:
+        if r.feasible:
+            alt = r.alternative_id or "(same)"
+            end_d = f"{r.endurance_delta_min:+.1f} min" if r.endurance_delta_min else "—"
+            mass_d = f"{r.mass_delta_kg:+.2f} kg" if r.mass_delta_kg else "—"
+            cost_d = f"${r.cost_delta_usd:+.0f}" if r.cost_delta_usd else "—"
+            rows.append([r.role, r.excluded_id, "OK", alt, end_d, mass_d, cost_d])
+            cls.append("")
+        else:
+            rows.append([r.role, r.excluded_id, "SINGLE SOURCE", "—", "—", "—", "—"])
+            cls.append("p0")
+            singles += 1
+    note = (f" <b>{singles} single-source component(s)</b> — "
+            "procurement risk." if singles else "")
+    return (
+        "<h2>Supply chain risk</h2>"
+        "<p class='small'>Each selected component excluded and re-searched. "
+        f"Deltas show the best alternative's impact on the design.{note}</p>"
+        + table(["Role", "Component", "Status", "Alternative",
+                 "Endurance Δ", "Mass Δ", "Cost Δ"], rows, cls)
+    )
+
+
 def build_report(design: Design, db, gates: GateReport, out_dir: Path,
                  created_utc: str, testlog=None, waivers=None,
                  search_result=None, sensitivity=None,
-                 scenarios=None) -> list[Path]:
+                 scenarios=None, supply_chain=None) -> list[Path]:
     s = design.sizing
     achieved = _achieved_map(design, gates)
 
@@ -279,6 +307,7 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         + trade_section
         + waiver_section
         + coverage_section
+        + _supply_chain_section(supply_chain)
         + "<h2>Mass budget</h2>" + table(["Category", "Mass", "Share"], mass_rows)
         + "<h2>Operating points</h2>"
         + table(["Point", "T/rotor", "RPM", "I motor", "I bus", "P elec",
