@@ -1933,6 +1933,78 @@ def scenarios(
                 console.print(f"  [yellow]• {reason}[/yellow]")
 
 
+@app.command(name="supply-chain")
+def supply_chain(
+    project: Path,
+    policy: str = typer.Option("max_endurance", "--policy"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Supply chain risk: what happens if each component becomes unavailable?"""
+    from droneforge.search.scenarios import run_supply_chain_check
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+
+    with console.status("[bold]checking supply chain…[/bold]"):
+        results = run_supply_chain_check(cdb, design, policy=policy)
+
+    if as_json:
+        out = []
+        for r in results:
+            entry = {
+                "role": r.role, "excluded": r.excluded_id,
+                "feasible": r.feasible,
+            }
+            if r.feasible:
+                entry["alternative"] = r.alternative_id
+                entry["endurance_delta_min"] = r.endurance_delta_min
+                entry["mass_delta_kg"] = r.mass_delta_kg
+                entry["cost_delta_usd"] = r.cost_delta_usd
+            else:
+                entry["fail_reasons"] = r.fail_reasons
+            out.append(entry)
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return
+
+    console.print(f"[bold]supply chain risk[/bold] (policy: {policy})\n")
+    t = Table()
+    t.add_column("Role")
+    t.add_column("Component")
+    t.add_column("Status")
+    t.add_column("Alternative")
+    t.add_column("Endurance Δ", justify="right")
+    t.add_column("Mass Δ", justify="right")
+    t.add_column("Cost Δ", justify="right")
+
+    for r in results:
+        if r.feasible:
+            alt = r.alternative_id or "(same)"
+            end_d = f"{r.endurance_delta_min:+.1f} min" if r.endurance_delta_min else "—"
+            mass_d = f"{r.mass_delta_kg:+.2f} kg" if r.mass_delta_kg else "—"
+            cost_d = f"${r.cost_delta_usd:+.0f}" if r.cost_delta_usd else "—"
+            t.add_row(
+                r.role, r.excluded_id,
+                "[green]OK[/green]",
+                alt, end_d, mass_d, cost_d,
+            )
+        else:
+            t.add_row(
+                r.role, r.excluded_id,
+                "[red]SINGLE SOURCE[/red]",
+                "—", "—", "—", "—",
+            )
+    console.print(t)
+
+    singles = [r for r in results if not r.feasible]
+    if singles:
+        console.print()
+        for r in singles:
+            console.print(f"[red]{r.role}[/red]: {r.excluded_id} has no alternative")
+            for reason in r.fail_reasons:
+                console.print(f"  [yellow]• {reason}[/yellow]")
+
+
 @app.command()
 def rejected(
     project: Path,

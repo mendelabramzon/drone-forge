@@ -87,3 +87,30 @@ def test_scenarios_unknown_name(db, geomag_mission):
     assert len(results) == 1
     assert results[0].winner is None
     assert "not defined" in results[0].fail_reasons[0]
+
+
+def test_supply_chain_check(db, geomag_mission, geomag_reqs):
+    from droneforge.search.build import build_design
+    from droneforge.search.scenarios import run_supply_chain_check
+
+    res = run_search(db, geomag_mission, geomag_reqs)
+    design = build_design(
+        "test", geomag_mission, geomag_reqs,
+        res.detail, db, db.snapshot_hash(),
+    )
+    results = run_supply_chain_check(db, design)
+    assert len(results) > 0
+    for r in results:
+        assert r.role
+        assert r.excluded_id
+    roles = {r.role for r in results}
+    assert "motor" in roles
+    assert "prop" in roles
+
+
+def test_supply_chain_exclusion_works(db, geomag_mission, geomag_reqs):
+    res_full = run_search(db, geomag_mission, geomag_reqs)
+    motor_id = res_full.detail.candidate.motor_id
+    res_excl = run_search(db, geomag_mission, geomag_reqs, exclude_ids={motor_id})
+    if res_excl.detail:
+        assert res_excl.detail.candidate.motor_id != motor_id

@@ -149,6 +149,7 @@ def run_search(
     reqs: RequirementSet,
     pick: str | None = None,
     policy: str = "max_endurance",
+    exclude_ids: set[str] | None = None,
 ) -> SearchResult:
     rho_design = float(reqs.value("REQ-ENV-004").magnitude)
     rho_sl = atmosphere.RHO_SL
@@ -175,9 +176,10 @@ def run_search(
     )
 
     def _usable(comps):
-        if mission.preferences.allow_risky:
-            return comps
-        return [c for c in comps if c.status == "active"]
+        out = comps if mission.preferences.allow_risky else [c for c in comps if c.status == "active"]
+        if exclude_ids:
+            out = [c for c in out if c.id not in exclude_ids]
+        return out
 
     motors = _usable(db.all("motor"))
     escs = _usable(db.all("esc"))
@@ -215,6 +217,8 @@ def run_search(
                         if not mission.preferences.allow_risky and (
                             pack.battery.status != "active"
                         ):
+                            continue
+                        if exclude_ids and pack.battery.id in exclude_ids:
                             continue
                         esc_ok = [
                             e for e in escs

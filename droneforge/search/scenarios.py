@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from droneforge.compiler import compile_requirements
+from droneforge.core.design import Design
 from droneforge.core.mission import MissionSpec
 from droneforge.search.engine import Candidate, run_search
 
@@ -124,5 +125,80 @@ def run_scenarios(
             feasible=len(feasible), total=len(res.candidates),
             winner=winner, fail_reasons=top_fails,
         ))
+
+    return results
+
+
+@dataclass
+class SupplyChainResult:
+    role: str
+    excluded_id: str
+    feasible: bool
+    alternative_id: str | None = None
+    endurance_delta_min: float = 0.0
+    mass_delta_kg: float = 0.0
+    cost_delta_usd: float = 0.0
+    fail_reasons: list[str] = field(default_factory=list)
+
+
+def run_supply_chain_check(
+    db,
+    design: Design,
+    policy: str = "max_endurance",
+) -> list[SupplyChainResult]:
+    """For each selected component, exclude it and re-search to find alternatives."""
+    mission = design.mission
+    reqs = compile_requirements(mission)
+    nominal = design.sizing
+
+    results: list[SupplyChainResult] = []
+    seen: set[str] = set()
+
+    for sel in design.selections:
+        if sel.component_id in seen:
+            continue
+        seen.add(sel.component_id)
+
+        res = run_search(
+            db, mission, reqs,
+            policy=policy,
+            exclude_ids={sel.component_id},
+        )
+        feasible = [c for c in res.candidates if c.feasible]
+        winner = res.detail.candidate if res.detail else None
+
+        if winner:
+            end_nom = nominal.endurance.q.to("min").magnitude
+            end_alt = winner.endurance_min
+            mass_nom = nominal.mtow.q.to("kg").magnitude
+            mass_alt = winner.mtow_kg
+            cost_nom = nominal.cost_usd
+            cost_alt = winner.cost_usd
+            role_to_field = {
+                "motor": "motor_id", "esc": "esc_id",
+                "prop": "prop_id", "battery": "battery_id",
+            }
+            field = role_to_field.get(sel.role)
+            alt_id = getattr(winner, field, None) if field else None
+
+            results.append(SupplyChainResult(
+                role=sel.role,
+                excluded_id=sel.component_id,
+                feasible=True,
+                alternative_id=alt_id,
+                endurance_delta_min=round(end_alt - end_nom, 1),
+                mass_delta_kg=round(mass_alt - mass_nom, 2),
+                cost_delta_usd=round(cost_alt - cost_nom, 0),
+            ))
+        else:
+            from collections import Counter
+            blockers = Counter(r for c in res.candidates for r in c.fail_reasons)
+            top_fails = [reason for reason, _ in blockers.most_common(3)]
+            results.append(SupplyChainResult(
+                role=sel.role,
+                excluded_id=sel.component_id,
+                feasible=False,
+                fail_reasons=top_fails,
+            ))
 
     return results
