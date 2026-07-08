@@ -23,6 +23,7 @@ from droneforge.core.design import Design
 from droneforge.core.provenance import Provenance, weakest
 from droneforge.core.units import Quantity, qty
 from droneforge.electrical import synthesize_harness
+from droneforge.electrical import rules as elec_rules
 from droneforge.kernels import battery as kbatt
 from droneforge.kernels import frequency, massprops, powertrain, structure, thermal
 
@@ -656,6 +657,31 @@ def g5_electrical(design: Design, db) -> GateResult:
     if not crate_ok:
         deltas.append("max-continuous exceeds pack C-rating")
 
+    temp_limit = reqs.value("REQ-ELC-003").to("delta_degC").magnitude
+    worst_rise = 0.0
+    for net in harness.nets:
+        wire = elec_rules.WIRE_TABLE[0]
+        for w in elec_rules.WIRE_TABLE:
+            if w.awg == net.awg:
+                wire = w
+                break
+        if wire.ampacity_a > 0:
+            ratio = net.current_sustained_a / (wire.ampacity_a * 0.85)
+            rise = 30.0 * ratio ** 2
+            worst_rise = max(worst_rise, rise)
+    temp_ok = worst_rise <= temp_limit
+    checks.append(GateCheck(
+        name="wire temperature rise", requirement_ids=["REQ-ELC-003"],
+        passed=temp_ok,
+        measured=f"{worst_rise:.0f} delta_degC", limit=f"{temp_limit:.0f} delta_degC",
+        margin=f"{temp_limit - worst_rise:+.0f} delta_degC",
+    ))
+    if not temp_ok:
+        deltas.append(
+            f"wire temperature rise {worst_rise:.0f} C > {temp_limit:.0f} C: "
+            "thicker gauge or more conductor spacing"
+        )
+
     derate_fails = [d for d in harness.derating if not d.ok]
     if derate_fails:
         for df in derate_fails:
@@ -752,7 +778,8 @@ def g5_electrical(design: Design, db) -> GateResult:
             "derating_fails": len(derate_fails),
             "fuse_recs": len(harness.fuse_recs),
         },
-        requirement_ids=["REQ-ELC-001", "REQ-ELC-002", "REQ-ELC-004", "REQ-PWR-008"],
+        requirement_ids=["REQ-ELC-001", "REQ-ELC-002", "REQ-ELC-003",
+                         "REQ-ELC-004", "REQ-PWR-008"],
         checks=checks,
     )
 

@@ -86,7 +86,7 @@ def test_gate_result_has_structured_checks(db, geomag_design):
         assert c.measured
 
     g2 = next(r for r in report.results if r.id == "G2")
-    assert len(g2.checks) >= 6
+    assert len(g2.checks) >= 8
     endurance_check = next(c for c in g2.checks if c.name == "endurance")
     assert "min" in endurance_check.measured
     assert endurance_check.passed
