@@ -1,7 +1,7 @@
 {
-  "design_hash": "sha256:087ac984c03df846f6c5780c5d4ff3ab1c3a7f83e832cb2d0e5f47a3c519e41f",
+  "design_hash": "sha256:0195a9fa5f4dd66e98f0436c2b7eab3adea6b289ee923dfd1c3c975c013ae410",
   "generator": "droneforge/0.2.0",
-  "db_snapshot": "sha256:d45d89fb9cce9295de18f894a54c9c1dccb01056a552e1e6d9a36c0273907e57",
+  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
   "results": [
     {
       "id": "G1",
@@ -23,6 +23,7 @@
           "measured": "-0.01%",
           "limit": "+/-2%",
           "margin": "+99% of budget",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -32,9 +33,10 @@
             "REQ-MAS-003"
           ],
           "passed": true,
-          "measured": "0.16 mm",
+          "measured": "0.17 mm",
           "limit": "5 mm",
           "margin": "+4.8 mm",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -42,17 +44,18 @@
           "name": "inertia sanity",
           "requirement_ids": [],
           "passed": true,
-          "measured": "Izz 2.546",
-          "limit": "0.95 x max(Ixx, Iyy) = 1.232",
+          "measured": "Izz 1.281",
+          "limit": "0.95 x max(Ixx, Iyy) = 0.628",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         }
       ],
       "margins": [
-        "ledger 14.979 kg vs MTOW 14.981 kg (-0.01%, limit +/-2%)",
-        "CG offset 0.16 mm (limit 5 mm); CG z +40.6 mm",
-        "inertia diag [1.296, 1.296, 2.546] kg*m^2"
+        "ledger 13.652 kg vs MTOW 13.654 kg (-0.01%, limit +/-2%)",
+        "CG offset 0.17 mm (limit 5 mm); CG z +44.3 mm",
+        "inertia diag [0.661, 0.661, 1.281] kg*m^2"
       ],
       "deltas": [],
       "kernels": [
@@ -61,14 +64,14 @@
       "provenance_floor": "P0",
       "details": {
         "cg_mm": [
-          0.13,
-          0.09,
-          40.57
+          0.14,
+          0.1,
+          44.26
         ],
         "inertia_diag": [
-          1.2964,
-          1.2964,
-          2.5461
+          0.6613,
+          0.6613,
+          1.2807
         ]
       }
     },
@@ -90,9 +93,10 @@
             "REQ-PWR-001"
           ],
           "passed": true,
-          "measured": "44%",
+          "measured": "43%",
           "limit": "50%",
-          "margin": "+12%",
+          "margin": "+13%",
+          "confidence": "worst-case 53% vs limit 50% (P0 ±10%)",
           "severity": "blocker",
           "detail": ""
         },
@@ -102,9 +106,10 @@
             "REQ-PWR-002"
           ],
           "passed": true,
-          "measured": "2.27",
+          "measured": "2.30",
           "limit": "2.0",
-          "margin": "+0.27",
+          "margin": "+0.30",
+          "confidence": "worst-case 1.90 vs limit 2.0 (P0 ±10%)",
           "severity": "blocker",
           "detail": ""
         },
@@ -114,9 +119,10 @@
             "REQ-PWR-007"
           ],
           "passed": true,
-          "measured": "53%",
+          "measured": "52%",
           "limit": "85%",
-          "margin": "+38%",
+          "margin": "+39%",
+          "confidence": "worst-case 63% vs limit 85% (P0 ±10%)",
           "severity": "blocker",
           "detail": ""
         },
@@ -126,18 +132,20 @@
             "REQ-PRF-001"
           ],
           "passed": true,
-          "measured": "25.1 min",
+          "measured": "23.1 min",
           "limit": "20 min",
-          "margin": "+5.1 min",
+          "margin": "+3.1 min",
+          "confidence": "worst-case 19.1 min vs limit 20 min (P0 ±10%)",
           "severity": "blocker",
           "detail": ""
         }
       ],
       "margins": [
-        "hover throttle (thrust fraction) 44% (limit 50%)",
-        "thrust ratio 2.27 (min 2.0); motor-out 53% (limit 85%)",
-        "endurance 25.1 min (req 20); hover 1513.17 W [P0] at design density",
-        "hover efficiency 9.9 gf/W [P0]"
+        "hover throttle (thrust fraction) 43% (limit 50%)",
+        "thrust ratio 2.30 (min 2.0); motor-out 52% (limit 85%)",
+        "endurance 23.1 min (req 20); hover 1631.06 W [P0] at design density",
+        "hover efficiency 8.37 gf/W [P0]",
+        "confidence band: P0 (±10%) → worst-case throttle 53%, ratio 1.90, endurance 19.1 min"
       ],
       "deltas": [],
       "kernels": [
@@ -148,8 +156,8 @@
       ],
       "provenance_floor": "P0",
       "details": {
-        "t_max_per_rotor_n": 55.64,
-        "hover_throttle": 0.4401
+        "t_max_per_rotor_n": 51.32,
+        "hover_throttle": 0.4349
       }
     },
     {
@@ -167,11 +175,12 @@
             "REQ-THM-001"
           ],
           "passed": true,
-          "measured": "58 C",
+          "measured": "59 C",
           "limit": "100 C",
-          "margin": "+42 K",
+          "margin": "+41 K",
+          "confidence": "",
           "severity": "blocker",
-          "detail": "7.6 W loss, R_th 3.0"
+          "detail": "8.2 W loss, R_th 3.0"
         },
         {
           "name": "thermal motor winding",
@@ -179,11 +188,12 @@
             "REQ-THM-001"
           ],
           "passed": true,
-          "measured": "84 C",
-          "limit": "150 C",
-          "margin": "+66 K",
+          "measured": "98 C",
+          "limit": "125 C",
+          "margin": "+27 K",
+          "confidence": "",
           "severity": "blocker",
-          "detail": "9.7 W loss (Cu x1.35)"
+          "detail": "12.6 W loss (Cu x1.35)"
         },
         {
           "name": "thermal battery",
@@ -191,17 +201,18 @@
             "REQ-THM-001"
           ],
           "passed": true,
-          "measured": "45 C",
+          "measured": "46 C",
           "limit": "60 C",
-          "margin": "+15 K",
+          "margin": "+14 K",
+          "confidence": "",
           "severity": "blocker",
-          "detail": "34.8 W I^2R, +9.8 K adiabatic over the mission"
+          "detail": "40.5 W I^2R, +10.5 K adiabatic over the mission"
         }
       ],
       "margins": [
-        "ESC: 58 C steady vs limit 100 C (margin 42 K; 7.6 W loss, R_th 3.0)",
-        "motor winding: 84 C steady vs limit 150 C (margin 66 K; 9.7 W loss (Cu x1.35))",
-        "battery: 45 C steady vs limit 60 C (margin 15 K; 34.8 W I^2R, +9.8 K adiabatic over the mission)"
+        "ESC: 59 C steady vs limit 100 C (margin 41 K; 8.2 W loss, R_th 3.0)",
+        "motor winding: 98 C steady vs limit 125 C (margin 27 K; 12.6 W loss (Cu x1.35))",
+        "battery: 46 C steady vs limit 60 C (margin 14 K; 40.5 W I^2R, +10.5 K adiabatic over the mission)"
       ],
       "deltas": [],
       "kernels": [
@@ -226,9 +237,10 @@
             "REQ-STR-001"
           ],
           "passed": true,
-          "measured": "16.8 Hz",
+          "measured": "26.7 Hz",
           "limit": "clear all ±15% bands",
-          "margin": "+58% from nearest band",
+          "margin": "+46% from nearest band",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -238,17 +250,32 @@
             "REQ-STR-001"
           ],
           "passed": true,
-          "measured": "16.8 Hz",
+          "measured": "26.7 Hz",
           "limit": "12.0 Hz",
-          "margin": "+4.8 Hz",
+          "margin": "+14.7 Hz",
+          "confidence": "",
           "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "prop tip clearance",
+          "requirement_ids": [
+            "REQ-STR-002"
+          ],
+          "passed": true,
+          "measured": "71 mm",
+          "limit": "36 mm (5% of prop diameter)",
+          "margin": "+36 mm",
+          "confidence": "",
+          "severity": "warning",
           "detail": ""
         }
       ],
       "margins": [
-        "hover 1P 46.9 Hz; exclusion bands: 1P hover dwell [39.9, 54.0] Hz; 2P blade-pass [79.8, 108.0] Hz",
-        "boom/arm f1 16.8 Hz (tube 3K roll-wrapped 25x22, L 734 mm): clears all bands, margin +58%",
-        "notch plan: track 1P at 46.9 Hz + harmonics mask 3"
+        "hover 1P 57.8 Hz; exclusion bands: 1P hover dwell [49.1, 66.5] Hz; 2P blade-pass [98.3, 133.0] Hz",
+        "boom/arm f1 26.7 Hz (tube 3K roll-wrapped 25x22, L 622 mm): clears all bands, margin +46%",
+        "notch plan: track 1P at 57.8 Hz + harmonics mask 3",
+        "prop tip clearance 71 mm (spacing 782 mm, prop 711 mm, deflection 0 mm each)"
       ],
       "deltas": [],
       "kernels": [
@@ -261,12 +288,12 @@
           "INS_HNTCH_ENABLE": 1,
           "INS_HNTCH_MODE": 3,
           "INS_HNTCH_REF": 1.0,
-          "INS_HNTCH_FREQ": 46.9,
-          "INS_HNTCH_BW": 23.5,
+          "INS_HNTCH_FREQ": 57.8,
+          "INS_HNTCH_BW": 28.9,
           "INS_HNTCH_HMNCS": 3
         },
-        "boom_f1_hz": 16.8,
-        "hover_1p_hz": 46.9
+        "boom_f1_hz": 26.7,
+        "hover_1p_hz": 57.8
       }
     },
     {
@@ -288,8 +315,9 @@
           ],
           "passed": true,
           "measured": "80 A",
-          "limit": "1.3x 15.6 = 20.2 A",
-          "margin": "+59.8 A",
+          "limit": "1.3x 16.9 = 22.0 A",
+          "margin": "+58.0 A",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -299,9 +327,10 @@
             "REQ-ELC-002"
           ],
           "passed": true,
-          "measured": "1.4%",
+          "measured": "1.2%",
           "limit": "2%",
-          "margin": "+0.6 pp",
+          "margin": "+0.8 pp",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -311,9 +340,10 @@
             "REQ-ELC-004"
           ],
           "passed": true,
-          "measured": "+1.82 V margin",
+          "measured": "+1.58 V margin",
           "limit": ">= 0 V",
-          "margin": "+1.82 V",
+          "margin": "+1.58 V",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -323,9 +353,10 @@
             "REQ-PWR-008"
           ],
           "passed": true,
-          "measured": "4.3C",
+          "measured": "4.7C",
           "limit": "25C",
-          "margin": "+20.7C",
+          "margin": "+20.3C",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -338,17 +369,55 @@
           "measured": "1.0 A peak",
           "limit": "1 A (80% of 1 A)",
           "margin": "-25%",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
+        },
+        {
+          "name": "FC PWM outputs",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": true,
+          "measured": "14 outputs",
+          "limit": "6 rotors",
+          "margin": "+8 spare",
+          "confidence": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "FC firmware",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "both",
+          "limit": "ardupilot or both",
+          "margin": "compatible",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "ESC protocol",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "other",
+          "limit": "FOC recommended for low-kv motors",
+          "margin": "kv=125 (FOC threshold: <200)",
+          "confidence": "",
+          "severity": "warning",
+          "detail": "Motor kv 125 — FOC ESCs provide better efficiency and smoother control for low-kv motors"
         }
       ],
       "margins": [
-        "ESC 80 A vs 1.3x motor max-cont 20.2 A",
-        "harness dV at max continuous 0.62 V = 1.4% of bus (limit 2%)",
-        "sag floor margin +1.82 V at 20% SoC, 95 A max-cont",
-        "max-cont C-rate 4.3C vs pack 25C cont",
+        "ESC 80 A vs 1.3x motor max-cont 22.0 A",
+        "harness dV at max continuous 0.54 V = 1.2% of bus (limit 2%)",
+        "sag floor margin +1.58 V at 20% SoC, 103 A max-cont",
+        "max-cont C-rate 4.7C vs pack 25C cont",
         "connector JST-GH on radio: 125% of derated capacity",
-        "note: connector JST-GH on radio at 125% of derated capacity (1.0 A peak vs 1 A derated)"
+        "note: connector JST-GH on radio at 125% of derated capacity (1.0 A peak vs 1 A derated)",
+        "FC Cube Orange+ standard set: 14 PWM outputs for 6 rotors",
+        "ESC protocol other on kv 125 motor — FOC recommended"
       ],
       "deltas": [],
       "kernels": [
@@ -380,6 +449,7 @@
           "measured": "all power nets twisted",
           "limit": "all power nets twisted",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -389,9 +459,10 @@
             "REQ-MAG-001"
           ],
           "passed": true,
-          "measured": "0.173 nT (x1.5)",
+          "measured": "0.181 nT (x1.5)",
           "limit": "0.50 nT",
-          "margin": "+0.327 nT",
+          "margin": "+0.319 nT",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -401,17 +472,18 @@
             "REQ-MAG-001"
           ],
           "passed": true,
-          "measured": "4.69 nT projected",
+          "measured": "3.00 nT projected",
           "limit": "0.50 nT budget",
           "margin": "",
+          "confidence": "",
           "severity": "open_item",
           "detail": "card F3 (wooden-rig signature) must run before release"
         }
       ],
       "margins": [
-        "loop ledger: 19 nets, wiring residual moment 36.98 mA*m^2",
-        "wiring loops at sensor: 0.116 nT; x1.5 = 0.173 nT vs budget 0.50 nT",
-        "OPEN ITEM — motor set projected 4.69 nT from P0 class priors (worst-case coherent sum, no cancellation credited): unmeasurable pre-build; card F3 (wooden-rig signature) MUST run before survey release; budget 0.50 nT"
+        "loop ledger: 19 nets, wiring residual moment 38.56 mA*m^2",
+        "wiring loops at sensor: 0.120 nT; x1.5 = 0.181 nT vs budget 0.50 nT",
+        "OPEN ITEM — motor set projected 3.00 nT from P0 class priors (worst-case coherent sum, no cancellation credited): unmeasurable pre-build; card F3 (wooden-rig signature) MUST run before survey release; budget 0.50 nT"
       ],
       "deltas": [],
       "kernels": [
@@ -421,10 +493,10 @@
       "provenance_floor": "P0",
       "details": {
         "budget_nt": 0.5,
-        "b_wiring_nt": 0.116,
+        "b_wiring_nt": 0.12,
         "standoff_m": 4.0,
-        "b_motors_nt": 4.688,
-        "b_projected_total_nt": 4.803,
+        "b_motors_nt": 3.0,
+        "b_projected_total_nt": 3.12,
         "motor_dipole_provenance": "P0",
         "open_item_f3": true
       }
@@ -438,7 +510,7 @@
       "checks": [],
       "margins": [
         "template tube-hexa-heavy v0.1.0 (cnc-joints + carbon tubes + sls/fdm secondary)",
-        "sized: 3K roll-wrapped 25x22: f1 16.8 Hz, SF 2.0, tip defl 9.6 mm"
+        "sized: 3K roll-wrapped 25x22: f1 26.7 Hz, SF 2.6, tip defl 5.4 mm"
       ],
       "deltas": [],
       "kernels": [
@@ -480,6 +552,7 @@
           "measured": "12",
           "limit": "15",
           "margin": "+3 steps",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -490,6 +563,7 @@
           "measured": "11",
           "limit": "8",
           "margin": "-3",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -500,6 +574,7 @@
           "measured": "9",
           "limit": "8",
           "margin": "-1",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -510,6 +585,7 @@
           "measured": "4 (cnc, sls, tube-cut, waterjet)",
           "limit": "4",
           "margin": "+0",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -520,6 +596,7 @@
           "measured": "6",
           "limit": "10",
           "margin": "+4",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         }
@@ -555,6 +632,7 @@
           "measured": "-15 C",
           "limit": "-20 C (LiPo absolute)",
           "margin": "+5 C",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -567,6 +645,7 @@
           "measured": "-15 C",
           "limit": "0 C (capacity derating begins)",
           "margin": "-15 C",
+          "confidence": "",
           "severity": "warning",
           "detail": "expect ~15% capacity loss and 2x IR below 0 C"
         },
@@ -579,6 +658,7 @@
           "measured": "35 C ambient",
           "limit": "60 C (LiPo safe)",
           "margin": "+25 C",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -591,6 +671,7 @@
           "measured": "4500 m",
           "limit": "5000 m",
           "margin": "+500 m",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -603,6 +684,7 @@
           "measured": "1.40 (14/10 m/s)",
           "limit": "2.0",
           "margin": "+0.60",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         }
@@ -634,9 +716,10 @@
             "REQ-TRN-001"
           ],
           "passed": true,
-          "measured": "14.98 kg",
+          "measured": "13.65 kg",
           "limit": "46 kg",
-          "margin": "+31.0 kg",
+          "margin": "+32.3 kg",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -649,12 +732,13 @@
           "measured": "420 mm (folded)",
           "limit": "900 mm",
           "margin": "+480 mm",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         }
       ],
       "margins": [
-        "transport two_cases_23kg: 14.98 kg vs 46 kg limit",
+        "transport two_cases_23kg: 13.65 kg vs 46 kg limit",
         "folded 420 mm vs case 900 mm"
       ],
       "deltas": [],
@@ -678,6 +762,7 @@
           "measured": "33",
           "limit": "> 0",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": "requirements are the traceability foundation"
         },
@@ -688,6 +773,7 @@
           "measured": "35 items",
           "limit": "> 0",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -698,6 +784,7 @@
           "measured": "12 selections",
           "limit": ">= 4 (motor, esc, prop, battery)",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -705,9 +792,10 @@
           "name": "design hash",
           "requirement_ids": [],
           "passed": true,
-          "measured": "sha256:087ac984c03df846…",
+          "measured": "sha256:0195a9fa5f4dd66e…",
           "limit": "non-empty",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -718,6 +806,7 @@
           "measured": "hover + hot-high + max-cont",
           "limit": "all key points",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -728,12 +817,13 @@
           "measured": "present",
           "limit": "harness synthesized",
           "margin": "",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         }
       ],
       "margins": [
-        "design hash sha256:087ac984c03df846…",
+        "design hash sha256:0195a9fa5f4dd66e…",
         "33 requirements, 12 selections, 35 mass items",
         "generator droneforge/0.2.0"
       ],

@@ -231,12 +231,25 @@
           "margin": "+338.9 Hz",
           "severity": "blocker",
           "detail": ""
+        },
+        {
+          "name": "prop tip clearance",
+          "requirement_ids": [
+            "REQ-STR-002"
+          ],
+          "passed": true,
+          "measured": "13 mm",
+          "limit": "6 mm (5% of prop diameter)",
+          "margin": "+7 mm",
+          "severity": "warning",
+          "detail": ""
         }
       ],
       "margins": [
         "hover 1P 259.1 Hz; exclusion bands: 1P hover dwell [220.2, 298.0] Hz; 3P blade-pass [660.7, 893.9] Hz",
         "boom/arm f1 350.9 Hz (printed arm 12x18 mm): clears all bands, margin +18%",
-        "notch plan: track 1P at 259.1 Hz + harmonics mask 5"
+        "notch plan: track 1P at 259.1 Hz + harmonics mask 5",
+        "prop tip clearance 13 mm (spacing 143 mm, prop 130 mm, deflection 0 mm each)"
       ],
       "deltas": [],
       "kernels": [
@@ -340,6 +353,28 @@
           "margin": "-25%",
           "severity": "warning",
           "detail": ""
+        },
+        {
+          "name": "FC PWM outputs",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": true,
+          "measured": "8 outputs",
+          "limit": "4 rotors",
+          "margin": "+4 spare",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "FC firmware",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "both",
+          "limit": "ardupilot or both",
+          "margin": "compatible",
+          "severity": "warning",
+          "detail": ""
         }
       ],
       "margins": [
@@ -351,7 +386,8 @@
         "connector JST-GH on radio: 125% of derated capacity",
         "note: connector bullet-3.5mm on mains at 115% of derated capacity (36.9 A peak vs 32 A derated)",
         "note: connector JST-GH on radio at 125% of derated capacity (1.0 A peak vs 1 A derated)",
-        "note: synthesized harness mass 205 g deviates >50% from ledger prior 47 g; update the template prior via L8"
+        "note: synthesized harness mass 205 g deviates >50% from ledger prior 47 g; update the template prior via L8",
+        "FC Kakute H7 v2: 8 PWM outputs for 4 rotors"
       ],
       "deltas": [],
       "kernels": [
