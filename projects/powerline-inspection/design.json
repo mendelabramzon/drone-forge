@@ -2286,7 +2286,7 @@
     },
     "b_at_sensor": null
   },
-  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
+  "db_snapshot": "sha256:d45d89fb9cce9295de18f894a54c9c1dccb01056a552e1e6d9a36c0273907e57",
   "notes": [
     "3K roll-wrapped 20x18: f1 15.7 Hz, SF 1.6, tip defl 22.2 mm"
   ]

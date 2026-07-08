@@ -1,7 +1,7 @@
 {
-  "design_hash": "sha256:558b56c3c602d76166e7bd642d3aed4e3b1140abbaa65e39db37d3951fcb2e04",
+  "design_hash": "sha256:2c267ec66e2ab3310f35ac8ec5861fad09b796ef60eb62e33789bda34339ef53",
   "generator": "droneforge/0.2.0",
-  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
+  "db_snapshot": "sha256:d45d89fb9cce9295de18f894a54c9c1dccb01056a552e1e6d9a36c0273907e57",
   "results": [
     {
       "id": "G1",
@@ -328,6 +328,18 @@
           "margin": "+12.3C",
           "severity": "blocker",
           "detail": ""
+        },
+        {
+          "name": "connector derating (radio)",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": false,
+          "measured": "1.0 A peak",
+          "limit": "1 A (80% of 1 A)",
+          "margin": "-25%",
+          "severity": "warning",
+          "detail": ""
         }
       ],
       "margins": [
@@ -335,6 +347,8 @@
         "harness dV at max continuous 0.62 V = 1.4% of bus (limit 2%)",
         "sag floor margin +3.41 V at 20% SoC, 42 A max-cont",
         "max-cont C-rate 2.7C vs pack 15C cont",
+        "connector JST-GH on radio: 125% of derated capacity",
+        "note: connector JST-GH on radio at 125% of derated capacity (1.0 A peak vs 1 A derated)",
         "note: synthesized harness mass 526 g deviates >50% from ledger prior 284 g; update the template prior via L8"
       ],
       "deltas": [],
@@ -345,7 +359,9 @@
       ],
       "provenance_floor": "P0",
       "details": {
-        "net_count": 19
+        "net_count": 19,
+        "derating_fails": 1,
+        "fuse_recs": 8
       }
     },
     {
@@ -654,7 +670,7 @@
           "name": "design hash",
           "requirement_ids": [],
           "passed": true,
-          "measured": "sha256:558b56c3c602d761…",
+          "measured": "sha256:2c267ec66e2ab331…",
           "limit": "non-empty",
           "margin": "",
           "severity": "blocker",
@@ -682,7 +698,7 @@
         }
       ],
       "margins": [
-        "design hash sha256:558b56c3c602d761…",
+        "design hash sha256:2c267ec66e2ab331…",
         "29 requirements, 10 selections, 33 mass items",
         "generator droneforge/0.2.0"
       ],

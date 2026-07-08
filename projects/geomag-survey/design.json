@@ -756,20 +756,20 @@
   "template_version": "0.1.0",
   "template_params": {
     "n_rotors": 6,
-    "motor_circle_radius_mm": 782.3,
-    "boom_length_mm": 622.3,
+    "motor_circle_radius_mm": 894.1,
+    "boom_length_mm": 734.1,
     "boom_tube": "tube.cf.25x22",
     "hub_radius_mm": 160.0,
     "gear_height_mm": 350.0,
     "plate_span_mm": 336.0,
     "fold": "arms swing aft",
-    "wheelbase_mm": 1564.6,
+    "wheelbase_mm": 1788.2,
     "foldable": 1.0
   },
   "selections": [
     {
       "role": "motor",
-      "component_id": "motor.tmotor.mn705s-kv125",
+      "component_id": "motor.tmotor.u10ii-kv100",
       "qty": 6
     },
     {
@@ -779,7 +779,7 @@
     },
     {
       "role": "prop",
-      "component_id": "prop.mad.fluxer-28x92",
+      "component_id": "prop.tmotor.g32x105",
       "qty": 6
     },
     {
@@ -830,7 +830,7 @@
   ],
   "sizing": {
     "mtow": {
-      "magnitude": 13.654,
+      "magnitude": 14.981,
       "unit": "kg",
       "provenance": "P0",
       "source": null,
@@ -855,7 +855,7 @@
       "n_samples": null
     },
     "disc_loading": {
-      "magnitude": 56.2,
+      "magnitude": 47.2,
       "unit": "N/m^2",
       "provenance": "P0",
       "source": null,
@@ -865,7 +865,7 @@
     "hover": {
       "name": "hover SL ISA",
       "thrust_per_rotor": {
-        "magnitude": 22.316543092711484,
+        "magnitude": 24.48608457772224,
         "unit": "N",
         "provenance": "P0",
         "source": null,
@@ -873,7 +873,7 @@
         "n_samples": null
       },
       "rotor_speed": {
-        "magnitude": 2531.530565243147,
+        "magnitude": 2056.095039309071,
         "unit": "rpm",
         "provenance": "P0",
         "source": null,
@@ -881,7 +881,7 @@
         "n_samples": null
       },
       "motor_current": {
-        "magnitude": 8.817623952854557,
+        "magnitude": 8.084621709145265,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -889,16 +889,16 @@
         "n_samples": null
       },
       "motor_voltage": {
-        "magnitude": 21.310359396287723,
+        "magnitude": 21.45025878109669,
         "unit": "V",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "throttle": 0.4772,
+      "throttle": 0.4797,
       "bus_voltage": {
-        "magnitude": 44.658903005364344,
+        "magnitude": 44.720152036461585,
         "unit": "V",
         "provenance": "P0",
         "source": null,
@@ -906,7 +906,7 @@
         "n_samples": null
       },
       "bus_current": {
-        "magnitude": 27.369899876598392,
+        "magnitude": 25.32826548594144,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -914,7 +914,7 @@
         "n_samples": null
       },
       "electrical_power": {
-        "magnitude": 1222.309703855541,
+        "magnitude": 1132.6838833511638,
         "unit": "W",
         "provenance": "P0",
         "source": null,
@@ -922,19 +922,19 @@
         "n_samples": null
       },
       "shaft_power_per_rotor": {
-        "magnitude": 164.40010523040968,
+        "magnitude": 153.89093567278562,
         "unit": "W",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "c_rate": 1.244
+      "c_rate": 1.151
     },
     "hover_hot_high": {
       "name": "hover design-density hot-day",
       "thrust_per_rotor": {
-        "magnitude": 22.316543092711484,
+        "magnitude": 24.48608457772224,
         "unit": "N",
         "provenance": "P0",
         "source": null,
@@ -942,7 +942,7 @@
         "n_samples": null
       },
       "rotor_speed": {
-        "magnitude": 3468.3100801030696,
+        "magnitude": 2816.9421489092856,
         "unit": "rpm",
         "provenance": "P0",
         "source": null,
@@ -950,7 +950,7 @@
         "n_samples": null
       },
       "motor_current": {
-        "magnitude": 8.817623952854557,
+        "magnitude": 8.084621709145265,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -958,16 +958,16 @@
         "n_samples": null
       },
       "motor_voltage": {
-        "magnitude": 28.804595515167104,
+        "magnitude": 29.058729877098834,
         "unit": "V",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "throttle": 0.6491,
+      "throttle": 0.6536,
       "bus_voltage": {
-        "magnitude": 44.3773702115468,
+        "magnitude": 44.45894468197527,
         "unit": "V",
         "provenance": "P0",
         "source": null,
@@ -975,7 +975,7 @@
         "n_samples": null
       },
       "bus_current": {
-        "magnitude": 36.75432661274853,
+        "magnitude": 34.03517747507698,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -983,7 +983,7 @@
         "n_samples": null
       },
       "electrical_power": {
-        "magnitude": 1631.0603589700481,
+        "magnitude": 1513.168072605658,
         "unit": "W",
         "provenance": "P0",
         "source": null,
@@ -991,19 +991,19 @@
         "n_samples": null
       },
       "shaft_power_per_rotor": {
-        "magnitude": 225.23549585737274,
+        "magnitude": 210.83746361132754,
         "unit": "W",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "c_rate": 1.671
+      "c_rate": 1.547
     },
     "max_continuous": {
       "name": "max continuous (2x hover)",
       "thrust_per_rotor": {
-        "magnitude": 44.63308618542297,
+        "magnitude": 48.97216915544448,
         "unit": "N",
         "provenance": "P0",
         "source": null,
@@ -1011,7 +1011,7 @@
         "n_samples": null
       },
       "rotor_speed": {
-        "magnitude": 4904.931153797077,
+        "magnitude": 3983.757791407922,
         "unit": "rpm",
         "provenance": "P0",
         "source": null,
@@ -1019,7 +1019,7 @@
         "n_samples": null
       },
       "motor_current": {
-        "magnitude": 16.93524790570912,
+        "magnitude": 15.569243418290535,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -1027,16 +1027,16 @@
         "n_samples": null
       },
       "motor_voltage": {
-        "magnitude": 41.27167897906171,
+        "magnitude": 41.550194690091175,
         "unit": "V",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "throttle": 0.9739,
+      "throttle": 0.9749,
       "bus_voltage": {
-        "magnitude": 42.37685973744952,
+        "magnitude": 42.621231254030036,
         "unit": "V",
         "provenance": "P0",
         "source": null,
@@ -1044,7 +1044,7 @@
         "n_samples": null
       },
       "bus_current": {
-        "magnitude": 103.43800975476182,
+        "magnitude": 95.29229203888374,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -1052,7 +1052,7 @@
         "n_samples": null
       },
       "electrical_power": {
-        "magnitude": 4383.378030898477,
+        "magnitude": 4061.474815715829,
         "unit": "W",
         "provenance": "P0",
         "source": null,
@@ -1060,19 +1060,19 @@
         "n_samples": null
       },
       "shaft_power_per_rotor": {
-        "magnitude": 637.0621859386513,
+        "magnitude": 596.3384009909666,
         "unit": "W",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "c_rate": 4.702
+      "c_rate": 4.331
     },
     "motor_out": {
       "name": "motor-out hover",
       "thrust_per_rotor": {
-        "magnitude": 26.77985171125378,
+        "magnitude": 29.383301493266693,
         "unit": "N",
         "provenance": "P0",
         "source": null,
@@ -1080,7 +1080,7 @@
         "n_samples": null
       },
       "rotor_speed": {
-        "magnitude": 3799.3433345900016,
+        "magnitude": 3085.8055162893847,
         "unit": "rpm",
         "provenance": "P0",
         "source": null,
@@ -1088,7 +1088,7 @@
         "n_samples": null
       },
       "motor_current": {
-        "magnitude": 10.441148743425467,
+        "magnitude": 9.581546050974321,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -1096,16 +1096,16 @@
         "n_samples": null
       },
       "motor_voltage": {
-        "magnitude": 31.64768452593107,
+        "magnitude": 31.912025228501022,
         "unit": "V",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "throttle": 0.7146,
+      "throttle": 0.7192,
       "bus_voltage": {
-        "magnitude": 44.28550795063879,
+        "magnitude": 44.373865003493215,
         "unit": "V",
         "provenance": "P0",
         "source": null,
@@ -1113,7 +1113,7 @@
         "n_samples": null
       },
       "bus_current": {
-        "magnitude": 39.816402183544916,
+        "magnitude": 36.87116688764186,
         "unit": "A",
         "provenance": "P0",
         "source": null,
@@ -1121,7 +1121,7 @@
         "n_samples": null
       },
       "electrical_power": {
-        "magnitude": 1763.2895954652101,
+        "magnitude": 1636.1161819934891,
         "unit": "W",
         "provenance": "P0",
         "source": null,
@@ -1129,17 +1129,17 @@
         "n_samples": null
       },
       "shaft_power_per_rotor": {
-        "magnitude": 296.0797483966666,
+        "magnitude": 277.153043489037,
         "unit": "W",
         "provenance": "P0",
         "source": null,
         "uncertainty": null,
         "n_samples": null
       },
-      "c_rate": 1.81
+      "c_rate": 1.676
     },
     "endurance": {
-      "magnitude": 23.12,
+      "magnitude": 25.08,
       "unit": "min",
       "provenance": "P0",
       "source": null,
@@ -1155,7 +1155,7 @@
       "n_samples": null
     },
     "mission_energy": {
-      "magnitude": 719.216019572815,
+      "magnitude": 723.7352238834499,
       "unit": "W*hr",
       "provenance": "P0",
       "source": null,
@@ -1163,7 +1163,7 @@
       "n_samples": null
     },
     "hover_efficiency": {
-      "magnitude": 8.37,
+      "magnitude": 9.9,
       "unit": "gf/W",
       "provenance": "P0",
       "source": null,
@@ -1171,14 +1171,14 @@
       "n_samples": null
     },
     "tip_speed": {
-      "magnitude": 129.2,
+      "magnitude": 119.9,
       "unit": "m/s",
       "provenance": "P0",
       "source": null,
       "uncertainty": null,
       "n_samples": null
     },
-    "cost_usd": 5816.0
+    "cost_usd": 6686.0
   },
   "mass_ledger": [
     {
@@ -1480,7 +1480,7 @@
     {
       "name": "harness+pdb",
       "mass": {
-        "magnitude": 450.5795080233182,
+        "magnitude": 494.3833772377931,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1517,7 +1517,7 @@
     {
       "name": "motor-1",
       "mass": {
-        "magnitude": 198.0,
+        "magnitude": 340.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1525,7 +1525,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 677.4916733805663,
+        "magnitude": 774.3133135236667,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1533,7 +1533,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 391.1499999999999,
+        "magnitude": 447.04999999999995,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1554,7 +1554,7 @@
     {
       "name": "prop-1",
       "mass": {
-        "magnitude": 95.0,
+        "magnitude": 130.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1562,7 +1562,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 677.4916733805663,
+        "magnitude": 774.3133135236667,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1570,7 +1570,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 391.1499999999999,
+        "magnitude": 447.04999999999995,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1599,7 +1599,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 623.2923395101211,
+        "magnitude": 712.3682484417734,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1607,7 +1607,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 359.85799999999995,
+        "magnitude": 411.286,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1628,7 +1628,7 @@
     {
       "name": "boom-1",
       "mass": {
-        "magnitude": 107.03904000000003,
+        "magnitude": 126.26176000000002,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1636,7 +1636,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 408.0278689930383,
+        "magnitude": 456.4386890645884,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1644,7 +1644,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 235.57499999999996,
+        "magnitude": 263.5249999999999,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1665,7 +1665,7 @@
     {
       "name": "motor-2",
       "mass": {
-        "magnitude": 198.0,
+        "magnitude": 340.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1673,7 +1673,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 4.790205954864872e-14,
+        "magnitude": 5.474783515588243e-14,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1681,7 +1681,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 782.3,
+        "magnitude": 894.1,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1702,7 +1702,7 @@
     {
       "name": "prop-2",
       "mass": {
-        "magnitude": 95.0,
+        "magnitude": 130.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1710,7 +1710,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 4.790205954864872e-14,
+        "magnitude": 5.474783515588243e-14,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1718,7 +1718,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 782.3,
+        "magnitude": 894.1,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1747,7 +1747,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 4.4069894784756824e-14,
+        "magnitude": 5.0368008343411836e-14,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1755,7 +1755,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 719.716,
+        "magnitude": 822.572,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1776,7 +1776,7 @@
     {
       "name": "boom-2",
       "mass": {
-        "magnitude": 107.03904000000003,
+        "magnitude": 126.26176000000002,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1784,7 +1784,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 2.8849616970913775e-14,
+        "magnitude": 3.2272504774530623e-14,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1792,7 +1792,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 471.15,
+        "magnitude": 527.05,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1813,7 +1813,7 @@
     {
       "name": "motor-3",
       "mass": {
-        "magnitude": 198.0,
+        "magnitude": 340.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1821,7 +1821,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -677.4916733805662,
+        "magnitude": -774.3133135236665,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1829,7 +1829,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 391.15000000000026,
+        "magnitude": 447.0500000000003,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1850,7 +1850,7 @@
     {
       "name": "prop-3",
       "mass": {
-        "magnitude": 95.0,
+        "magnitude": 130.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1858,7 +1858,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -677.4916733805662,
+        "magnitude": -774.3133135236665,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1866,7 +1866,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 391.15000000000026,
+        "magnitude": 447.0500000000003,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1895,7 +1895,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -623.292339510121,
+        "magnitude": -712.3682484417732,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1903,7 +1903,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 359.85800000000023,
+        "magnitude": 411.2860000000003,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1924,7 +1924,7 @@
     {
       "name": "boom-3",
       "mass": {
-        "magnitude": 107.03904000000003,
+        "magnitude": 126.26176000000002,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1932,7 +1932,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -408.02786899303817,
+        "magnitude": -456.4386890645883,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1940,7 +1940,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": 235.57500000000016,
+        "magnitude": 263.52500000000015,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1961,7 +1961,7 @@
     {
       "name": "motor-4",
       "mass": {
-        "magnitude": 198.0,
+        "magnitude": 340.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -1969,7 +1969,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -677.4916733805665,
+        "magnitude": -774.3133135236668,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1977,7 +1977,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -391.1499999999998,
+        "magnitude": -447.04999999999984,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -1998,7 +1998,7 @@
     {
       "name": "prop-4",
       "mass": {
-        "magnitude": 95.0,
+        "magnitude": 130.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2006,7 +2006,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -677.4916733805665,
+        "magnitude": -774.3133135236668,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2014,7 +2014,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -391.1499999999998,
+        "magnitude": -447.04999999999984,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2043,7 +2043,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -623.2923395101211,
+        "magnitude": -712.3682484417735,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2051,7 +2051,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -359.85799999999983,
+        "magnitude": -411.2859999999999,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2072,7 +2072,7 @@
     {
       "name": "boom-4",
       "mass": {
-        "magnitude": 107.03904000000003,
+        "magnitude": 126.26176000000002,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2080,7 +2080,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -408.02786899303834,
+        "magnitude": -456.43868906458846,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2088,7 +2088,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -235.57499999999987,
+        "magnitude": -263.52499999999986,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2109,7 +2109,7 @@
     {
       "name": "motor-5",
       "mass": {
-        "magnitude": 198.0,
+        "magnitude": 340.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2117,7 +2117,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -1.4370617864594614e-13,
+        "magnitude": -1.6424350546764728e-13,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2125,7 +2125,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -782.3,
+        "magnitude": -894.1,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2146,7 +2146,7 @@
     {
       "name": "prop-5",
       "mass": {
-        "magnitude": 95.0,
+        "magnitude": 130.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2154,7 +2154,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -1.4370617864594614e-13,
+        "magnitude": -1.6424350546764728e-13,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2162,7 +2162,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -782.3,
+        "magnitude": -894.1,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2191,7 +2191,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -1.3220968435427045e-13,
+        "magnitude": -1.511040250302355e-13,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2199,7 +2199,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -719.716,
+        "magnitude": -822.572,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2220,7 +2220,7 @@
     {
       "name": "boom-5",
       "mass": {
-        "magnitude": 107.03904000000003,
+        "magnitude": 126.26176000000002,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2228,7 +2228,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": -8.654885091274131e-14,
+        "magnitude": -9.681751432359186e-14,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2236,7 +2236,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -471.15,
+        "magnitude": -527.05,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2257,7 +2257,7 @@
     {
       "name": "motor-6",
       "mass": {
-        "magnitude": 198.0,
+        "magnitude": 340.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2265,7 +2265,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 677.4916733805665,
+        "magnitude": 774.3133135236668,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2273,7 +2273,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -391.1499999999997,
+        "magnitude": -447.0499999999997,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2294,7 +2294,7 @@
     {
       "name": "prop-6",
       "mass": {
-        "magnitude": 95.0,
+        "magnitude": 130.0,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2302,7 +2302,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 677.4916733805665,
+        "magnitude": 774.3133135236668,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2310,7 +2310,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -391.1499999999997,
+        "magnitude": -447.0499999999997,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2339,7 +2339,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 623.2923395101211,
+        "magnitude": 712.3682484417735,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2347,7 +2347,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -359.8579999999997,
+        "magnitude": -411.2859999999998,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2368,7 +2368,7 @@
     {
       "name": "boom-6",
       "mass": {
-        "magnitude": 107.03904000000003,
+        "magnitude": 126.26176000000002,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2376,7 +2376,7 @@
         "n_samples": null
       },
       "x": {
-        "magnitude": 408.02786899303834,
+        "magnitude": 456.43868906458846,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2384,7 +2384,7 @@
         "n_samples": null
       },
       "y": {
-        "magnitude": -235.57499999999982,
+        "magnitude": -263.5249999999998,
         "unit": "mm",
         "provenance": "P0",
         "source": null,
@@ -2405,7 +2405,7 @@
     {
       "name": "center-stack+gear+canopy",
       "mass": {
-        "magnitude": 1552.3139588444083,
+        "magnitude": 1658.5051569401046,
         "unit": "g",
         "provenance": "P0",
         "source": null,
@@ -2488,7 +2488,7 @@
     },
     "net_count": 19,
     "harness_mass_est": {
-      "magnitude": 533.0,
+      "magnitude": 537.6,
       "unit": "g",
       "provenance": "P0",
       "source": null,
@@ -2496,7 +2496,7 @@
       "n_samples": null
     },
     "loop_dipole_total": {
-      "magnitude": 0.03855767147851474,
+      "magnitude": 0.03697512369457828,
       "unit": "A*m^2",
       "provenance": "P0",
       "source": null,
@@ -2504,7 +2504,7 @@
       "n_samples": null
     },
     "b_at_sensor": {
-      "magnitude": 3.1204927233703588,
+      "magnitude": 4.803047261545558,
       "unit": "nT",
       "provenance": "P0",
       "source": null,
@@ -2512,8 +2512,8 @@
       "n_samples": null
     }
   },
-  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
+  "db_snapshot": "sha256:d45d89fb9cce9295de18f894a54c9c1dccb01056a552e1e6d9a36c0273907e57",
   "notes": [
-    "3K roll-wrapped 25x22: f1 26.7 Hz, SF 2.6, tip defl 5.4 mm"
+    "3K roll-wrapped 25x22: f1 16.8 Hz, SF 2.0, tip defl 9.6 mm"
   ]
 }
