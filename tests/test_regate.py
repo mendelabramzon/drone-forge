@@ -66,3 +66,48 @@ def test_regate_cli_reports_floor_movement(tmp_path, geomag_mission, geomag_reqs
     assert "provenance floor moved" in result.output
     assert "G2 P0->P2" in result.output
     assert "df artifacts" in result.output
+
+
+def test_gate_history_appended(tmp_path, geomag_mission, geomag_reqs):
+    import json
+    db, _, design = _fresh_design(tmp_path, geomag_mission, geomag_reqs)
+    proj = tmp_path / "hist_proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    runner = CliRunner()
+    result = runner.invoke(
+        app, ["gate", str(proj), "--db", str(tmp_path / "regate.db")]
+    )
+    assert result.exit_code == 0, result.output
+    hist_path = proj / "gate_history.jsonl"
+    assert hist_path.exists()
+    lines = hist_path.read_text().strip().split("\n")
+    assert len(lines) == 1
+    entry = json.loads(lines[0])
+    assert entry["overall"] == "PASS"
+    assert "G1" in entry["gates"]
+    assert entry["gates"]["G1"]["status"] == "PASS"
+
+    result = runner.invoke(
+        app, ["gate", str(proj), "--db", str(tmp_path / "regate.db")]
+    )
+    assert result.exit_code == 0
+    lines = hist_path.read_text().strip().split("\n")
+    assert len(lines) == 2
+
+
+def test_history_command(tmp_path, geomag_mission, geomag_reqs):
+    db, _, design = _fresh_design(tmp_path, geomag_mission, geomag_reqs)
+    proj = tmp_path / "hist_proj2"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+    runner = CliRunner()
+    runner.invoke(
+        app, ["gate", str(proj), "--db", str(tmp_path / "regate.db")]
+    )
+    result = runner.invoke(app, ["history", str(proj), "--json"])
+    assert result.exit_code == 0
+    import json
+    entries = json.loads(result.output)
+    assert len(entries) == 1
+    assert entries[0]["overall"] == "PASS"

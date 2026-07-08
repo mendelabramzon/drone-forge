@@ -335,6 +335,31 @@ def _run_gates_streaming(design, cdb, quiet: bool, waivers=None):
         return run_gates(design, cdb, on_result=stream, waivers=waivers)
 
 
+def _append_gate_snapshot(project: Path, report, cdb):
+    from datetime import datetime, timezone
+
+    snapshot = {
+        "utc": datetime.now(timezone.utc).isoformat(),
+        "design_hash": report.design_hash,
+        "db_snapshot": report.db_snapshot or cdb.snapshot_hash(),
+        "overall": "PASS" if report.ok else "FAIL",
+        "gates": {
+            g.id: {
+                "status": g.status,
+                "provenance_floor": g.provenance_floor,
+                "severity": g.severity,
+                "n_checks": len(g.checks),
+                "n_margins": len(g.margins),
+                "n_deltas": len(g.deltas),
+            }
+            for g in report.results
+        },
+    }
+    path = project / "gate_history.jsonl"
+    with open(path, "a") as f:
+        f.write(json.dumps(snapshot, sort_keys=True) + "\n")
+
+
 @app.command()
 def gate(
     project: Path,
@@ -353,6 +378,7 @@ def gate(
             console.print(f"[dim]{len(waivers.active())} active waiver(s) loaded[/dim]")
     report = _run_gates_streaming(design, cdb, quiet=as_json, waivers=waivers)
     (project / "gates.json").write_text(report.model_dump_json(indent=2) + "\n")
+    _append_gate_snapshot(project, report, cdb)
 
     if as_json:
         print(report.model_dump_json(indent=2))
@@ -385,6 +411,7 @@ def regate(project: Path, db: str = typer.Option(None, "--db")):
         console.print(f"[dim]{len(waivers.active())} active waiver(s) loaded[/dim]")
     report = _run_gates_streaming(design, cdb, quiet=False, waivers=waivers)
     gpath.write_text(report.model_dump_json(indent=2) + "\n")
+    _append_gate_snapshot(project, report, cdb)
 
     _print_gate_table(design, report, previous=previous)
     if previous:
@@ -407,6 +434,69 @@ def regate(project: Path, db: str = typer.Option(None, "--db")):
         )
         raise typer.Exit(4)
     console.print("re-gated OK — refresh the package with `df artifacts`")
+
+
+@app.command()
+def history(
+    project: Path,
+    limit: int = typer.Option(20, "--limit", "-n", help="number of entries to show"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+):
+    """Show gate history — how verification evolved over time."""
+    path = project / "gate_history.jsonl"
+    if not path.exists():
+        console.print("[dim]no gate history yet — run `df gate` first[/dim]")
+        raise typer.Exit(0)
+
+    entries = []
+    for line in path.read_text().strip().split("\n"):
+        if line:
+            entries.append(json.loads(line))
+
+    entries = entries[-limit:]
+
+    if as_json:
+        print(json.dumps(entries, indent=2))
+        return
+
+    gate_ids = sorted({gid for e in entries for gid in e["gates"]})
+    t = Table(title=f"Gate history — {project.name} ({len(entries)} runs)")
+    t.add_column("Time")
+    t.add_column("Overall")
+    t.add_column("Design")
+    for gid in gate_ids:
+        t.add_column(gid, justify="center")
+
+    for e in entries:
+        overall_color = "green" if e["overall"] == "PASS" else "red"
+        row = [
+            e["utc"][:19].replace("T", " "),
+            f"[{overall_color}]{e['overall']}[/{overall_color}]",
+            e["design_hash"][:15] + "…",
+        ]
+        for gid in gate_ids:
+            g = e["gates"].get(gid)
+            if g:
+                c = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}[g["status"]]
+                row.append(f"[{c}]{g['status']}[/{c}]")
+            else:
+                row.append("—")
+        t.add_row(*row)
+
+    console.print(t)
+
+    if len(entries) >= 2:
+        first, last = entries[0], entries[-1]
+        floor_changes = []
+        for gid in gate_ids:
+            g_first = first["gates"].get(gid, {})
+            g_last = last["gates"].get(gid, {})
+            pf = g_first.get("provenance_floor", "?")
+            pl = g_last.get("provenance_floor", "?")
+            if pf != pl:
+                floor_changes.append(f"{gid}: {pf} -> {pl}")
+        if floor_changes:
+            console.print(f"\n[green]provenance evolution:[/green] {', '.join(floor_changes)}")
 
 
 @app.command()
