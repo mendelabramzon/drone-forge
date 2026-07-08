@@ -51,6 +51,9 @@ class TestLogEntry(BaseModel):
     verdict: Literal["pass", "out_of_band"]
     source: str | None = None  # data file the numbers came from
     operator: str | None = None
+    calibration_date: str | None = None
+    calibration_ref: str | None = None
+    environment: str | None = None
     recorded_utc: str
 
 

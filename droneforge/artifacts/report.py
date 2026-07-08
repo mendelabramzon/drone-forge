@@ -50,9 +50,17 @@ def _measured_section(design: Design, testlog) -> str:
                 for r in e.correlation]
         cls = ["" if r.ok else "p0" for r in e.correlation]
         verdict = "in band" if e.verdict == "pass" else "OUT OF BAND"
+        meta_parts = [f"{card_id} — {e.rig}", verdict, e.recorded_utc]
+        if e.operator:
+            meta_parts.append(e.operator)
+        if getattr(e, "calibration_date", None):
+            meta_parts.append(f"cal {e.calibration_date}")
+        if getattr(e, "calibration_ref", None):
+            meta_parts.append(f"ref {e.calibration_ref}")
+        if getattr(e, "environment", None):
+            meta_parts.append(e.environment)
         blocks.append(
-            f"<h3>{card_id} — {e.rig} · {verdict} · {e.recorded_utc}"
-            + (f" · {e.operator}" if e.operator else "") + "</h3>"
+            f"<h3>{' · '.join(meta_parts)}</h3>"
             + table(["Axis", "Predicted", "Measured", "Δ", "Band", ""],
                     rows, cls)
         )

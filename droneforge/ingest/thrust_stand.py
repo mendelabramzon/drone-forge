@@ -327,6 +327,9 @@ def ingest_thrust_csv(
                 correlation=[CorrelationRecord(**r.__dict__) for r in corr],
                 verdict="pass" if all(r.ok for r in corr) else "out_of_band",
                 source=Path(csv_path).name, operator=operator,
+                calibration_date=calibration_date,
+                calibration_ref=calibration_ref,
+                environment=environment,
                 recorded_utc=now_utc(),
             ))
     return result

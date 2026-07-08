@@ -191,6 +191,9 @@ def ingest_battery_csv(
                          for r in result.correlation],
             verdict="pass" if result.all_within_band else "out_of_band",
             source=Path(csv_path).name, operator=operator,
+            calibration_date=calibration_date,
+            calibration_ref=calibration_ref,
+            environment=environment,
             recorded_utc=now_utc(),
         ))
     return result
