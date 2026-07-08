@@ -1049,6 +1049,63 @@ def g8_sitl(design: Design, db) -> GateResult:
 # --- G9 ------------------------------------------------------------------
 
 
+def _serviceability_scores(graph, parts):
+    """Score battery swap, prop replacement, and connector diversity from
+    the assembly graph.  Lower step counts = better field serviceability."""
+
+    batt_keywords = ("battery", "batt", "pack", "lipo")
+    prop_keywords = ("prop", "propeller")
+    connector_keywords = ("connector", "plug", "xt60", "xt90", "xt30",
+                          "jst", "amass", "bullet")
+
+    def _matches(text, keywords):
+        low = text.lower()
+        return any(k in low for k in keywords)
+
+    batt_steps = sum(
+        1 for s in graph
+        if any(_matches(p, batt_keywords) for p in s.parts)
+        or _matches(s.title, batt_keywords)
+    )
+    batt_tools = set()
+    batt_fasteners = set()
+    for s in graph:
+        if any(_matches(p, batt_keywords) for p in s.parts) or _matches(s.title, batt_keywords):
+            for t in s.tools:
+                batt_tools.add(t)
+            for f in s.fasteners:
+                batt_fasteners.add(f.split(" x")[0].strip())
+
+    prop_steps = sum(
+        1 for s in graph
+        if any(_matches(p, prop_keywords) for p in s.parts)
+        or _matches(s.title, prop_keywords)
+    )
+    prop_tools = set()
+    for s in graph:
+        if any(_matches(p, prop_keywords) for p in s.parts) or _matches(s.title, prop_keywords):
+            for t in s.tools:
+                prop_tools.add(t)
+
+    all_connectors: set[str] = set()
+    for s in graph:
+        for f in s.fasteners:
+            if _matches(f, connector_keywords):
+                all_connectors.add(f.split(" x")[0].strip())
+    for p in parts:
+        if _matches(p.name, connector_keywords):
+            all_connectors.add(p.name)
+
+    return {
+        "battery_swap_steps": batt_steps,
+        "battery_swap_tools": len(batt_tools),
+        "battery_swap_fasteners": len(batt_fasteners),
+        "prop_replace_steps": prop_steps,
+        "prop_replace_tools": len(prop_tools),
+        "connector_types": len(all_connectors),
+    }
+
+
 def g9_maintainability(design: Design, db) -> GateResult:
     from droneforge.templates import get_template
     from droneforge.verify.recompute import rebuild_context
@@ -1076,6 +1133,7 @@ def g9_maintainability(design: Design, db) -> GateResult:
     steps_ok = n_steps <= step_limit
     checks.append(GateCheck(
         name="assembly step count", passed=steps_ok, severity="warning",
+        requirement_ids=["REQ-MNT-001"],
         measured=str(n_steps), limit=str(step_limit),
         margin=f"{step_limit - n_steps:+d} steps",
     ))
@@ -1119,13 +1177,51 @@ def g9_maintainability(design: Design, db) -> GateResult:
         margin=f"{unique_limit - n_unique_parts:+d}",
     ))
 
+    svc = _serviceability_scores(graph, parts)
+
+    batt_step_limit = 2
+    batt_ok = svc["battery_swap_steps"] <= batt_step_limit
+    checks.append(GateCheck(
+        name="battery swap", passed=batt_ok, severity="warning",
+        requirement_ids=["REQ-MNT-002"],
+        measured=f"{svc['battery_swap_steps']} step(s), "
+                 f"{svc['battery_swap_tools']} tool(s), "
+                 f"{svc['battery_swap_fasteners']} fastener type(s)",
+        limit=f"{batt_step_limit} steps (field turnaround)",
+        margin=f"{batt_step_limit - svc['battery_swap_steps']:+d} steps",
+    ))
+
+    prop_step_limit = 2
+    prop_ok = svc["prop_replace_steps"] <= prop_step_limit
+    checks.append(GateCheck(
+        name="prop replacement", passed=prop_ok, severity="warning",
+        measured=f"{svc['prop_replace_steps']} step(s), "
+                 f"{svc['prop_replace_tools']} tool(s)",
+        limit=f"{prop_step_limit} steps",
+        margin=f"{prop_step_limit - svc['prop_replace_steps']:+d} steps",
+    ))
+
+    conn_limit = 6
+    conn_ok = svc["connector_types"] <= conn_limit
+    checks.append(GateCheck(
+        name="connector diversity", passed=conn_ok, severity="warning",
+        measured=f"{svc['connector_types']} type(s)",
+        limit=str(conn_limit),
+        margin=f"{conn_limit - svc['connector_types']:+d}",
+    ))
+
     margins = [
         f"{n_steps} assembly steps, {n_fasts} fastener types, {n_tools} tools",
         f"{n_unique_parts} unique frame parts across {n_proc} process(es): {', '.join(processes)}",
+        f"serviceability: battery swap {svc['battery_swap_steps']} step(s) "
+        f"({svc['battery_swap_tools']} tools), "
+        f"prop replace {svc['prop_replace_steps']} step(s) "
+        f"({svc['prop_replace_tools']} tools)",
     ]
     return _result(
         "G9", "Maintainability", True, margins, [],
         [f"templates.{design.template}"], "P0",
+        requirement_ids=["REQ-MNT-001", "REQ-MNT-002"],
         checks=checks,
     )
 

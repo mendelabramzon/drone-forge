@@ -203,7 +203,7 @@ def test_requirements_report_command(tmp_path, geomag_mission, geomag_reqs):
                                       "--json", "--db", str(db_path)])
     assert result_json.exit_code == 0, result_json.output
     doc = json.loads(result_json.output)
-    assert len(doc) == 33
+    assert len(doc) == 40
     cats = {r["category"] for r in doc}
     assert "payload" in cats
     assert "power" in cats
@@ -390,7 +390,7 @@ def test_audit_has_requirement_coverage(tmp_path, geomag_mission, geomag_reqs):
     assert result_json.exit_code == 0
     doc = json.loads(result_json.output)
     rc = doc["requirement_coverage"]
-    assert rc["total"] == 33
+    assert rc["total"] == 40
     assert rc["covered"] > 0
     assert rc["coverage_pct"] > 0
     assert len(rc["uncovered_ids"]) > 0
@@ -626,11 +626,17 @@ def test_g9_maintainability(db, geomag_design):
     result = g9_maintainability(design, db)
     assert result.status == "PASS"
     assert result.id == "G9"
-    assert len(result.checks) >= 4
+    assert len(result.checks) >= 8
     for c in result.checks:
         assert c.severity == "warning"
     step_check = next(c for c in result.checks if c.name == "assembly step count")
     assert step_check.measured.isdigit()
+    batt_check = next(c for c in result.checks if c.name == "battery swap")
+    assert "step" in batt_check.measured
+    prop_check = next(c for c in result.checks if c.name == "prop replacement")
+    assert "step" in prop_check.measured
+    assert "REQ-MNT-001" in result.requirement_ids
+    assert "REQ-MNT-002" in result.requirement_ids
 
 
 def test_g10_environmental(db, geomag_design):
@@ -704,7 +710,7 @@ def test_coverage_matrix_methods(db, geomag_design):
     report = run_gates(design, db)
 
     matrix = build_coverage_matrix(design, gates=report)
-    assert matrix.total == 33
+    assert matrix.total == 40
     assert matrix.coverage_pct > 0
     methods = {e.method for e in matrix.entries}
     assert "analysis" in methods
@@ -774,10 +780,10 @@ def test_coverage_cli_command(tmp_path, geomag_mission, geomag_reqs):
                                       "--json", "--db", str(db_path)])
     assert result_json.exit_code == 0, result_json.output
     doc = json.loads(result_json.output)
-    assert doc["total"] == 33
+    assert doc["total"] == 40
     assert doc["coverage_pct"] > 0
     assert "analysis" in doc["by_method"]
-    assert len(doc["entries"]) == 33
+    assert len(doc["entries"]) == 40
 
 
 # --- Design lock gate verification ----------------------------------------

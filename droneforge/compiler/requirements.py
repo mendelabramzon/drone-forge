@@ -237,4 +237,50 @@ def compile_requirements(mission: MissionSpec) -> RequirementSet:
         "Scripted mission completes; failsafes reach safe state (gate G8)",
         category=_CAT.assurance)
 
+    # --- regulatory -----------------------------------------------------------
+    mtow_kg = m.constraints.max_mtow.q.to("kg").magnitude if m.constraints.max_mtow else 25.0
+    if mtow_kg <= 25.0:
+        add("REQ-REG-001", "Regulatory mass class", "<=",
+            _pq(25, "kg", "sub-25 kg UAS class"),
+            "Sub-25 kg keeps regulatory burden low; above 25 kg triggers "
+            "additional airworthiness requirements in most jurisdictions",
+            ["constraints.max_mtow"], category=_CAT.regulatory)
+    else:
+        add("REQ-REG-001", "Regulatory mass class", "info",
+            f"MTOW {mtow_kg:.1f} kg — exceeds 25 kg small UAS class in most "
+            "jurisdictions; additional certification required",
+            category=_CAT.regulatory)
+    add("REQ-REG-002", "Remote ID capability", "info",
+        "Remote ID broadcast required for all outdoor UAS operations; "
+        "verify FC firmware support",
+        category=_CAT.regulatory)
+
+    # --- safety ---------------------------------------------------------------
+    add("REQ-SAF-001", "Failsafe: low battery RTL", "info",
+        "Autopilot must trigger RTL at reserve SoC; verified by card E2 "
+        "and SITL (G8)",
+        "Links to energy reserve requirement",
+        ["REQ-PWR-003"], category=_CAT.safety)
+    add("REQ-SAF-002", "Failsafe: GPS loss", "info",
+        "Autopilot must hold position or land on GPS loss; verified by SITL (G8)",
+        category=_CAT.safety)
+
+    # --- maintainability ------------------------------------------------------
+    add("REQ-MNT-001", "Assembly complexity", "<=", step_limit_default,
+        "Assembly within target step count (gate G9); fewer steps = faster "
+        "field turnaround",
+        category=_CAT.maintainability)
+    add("REQ-MNT-002", "Battery swap", "info",
+        "Battery replacement without tools or with single release; "
+        "evaluated by G9 serviceability score",
+        category=_CAT.maintainability)
+
+    # --- manufacturing --------------------------------------------------------
+    add("REQ-MFG-001", "DFM compliance", "info",
+        "All printed/machined parts pass template DFM rules (gate G7)",
+        category=_CAT.manufacturing)
+
     return RequirementSet(mission_name=m.mission, requirements=reqs)
+
+
+step_limit_default = 15

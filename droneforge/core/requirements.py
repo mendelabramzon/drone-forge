@@ -23,6 +23,12 @@ class RequirementCategory(str, Enum):
     magnetics = "magnetics"
     transport = "transport"
     assurance = "assurance"
+    regulatory = "regulatory"
+    manufacturing = "manufacturing"
+    maintainability = "maintainability"
+    safety = "safety"
+    cost = "cost"
+    schedule = "schedule"
 
 
 class RequirementStatus(str, Enum):

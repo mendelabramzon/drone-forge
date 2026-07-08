@@ -76,6 +76,13 @@ def _degraded_prop(mission: MissionSpec) -> MissionSpec:
     return MissionSpec.model_validate(d)
 
 
+@_register("reduced_endurance", "Endurance -25% (lighter build possible?)")
+def _reduced_endurance(mission: MissionSpec) -> MissionSpec:
+    d = mission.model_dump(mode="json")
+    d["endurance"]["magnitude"] *= 0.75
+    return MissionSpec.model_validate(d)
+
+
 def run_scenarios(
     db,
     mission: MissionSpec,
