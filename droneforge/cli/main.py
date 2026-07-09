@@ -1118,6 +1118,50 @@ def db_upgrades(
     console.print(t)
 
 
+@db_app.command("compat")
+def db_compat(
+    project: Path,
+    as_json: bool = typer.Option(False, "--json"),
+    db: str = typer.Option(None, "--db"),
+):
+    """Check component compatibility for a compiled design."""
+    from droneforge.db.compatibility import check_design_compatibility
+
+    cdb = _open_db(db)
+    design = _load_design(project)
+    issues = check_design_compatibility(design, cdb)
+    if as_json:
+        import json
+        print(json.dumps(
+            [{"severity": i.severity, "rule": i.rule, "detail": i.detail,
+              "components": i.component_ids} for i in issues],
+            indent=2,
+        ))
+        return
+
+    if not issues:
+        console.print("[green]All component selections are compatible.[/green]")
+        return
+
+    t = Table(title=f"Compatibility issues ({len(issues)})")
+    t.add_column("Severity")
+    t.add_column("Rule")
+    t.add_column("Detail")
+    t.add_column("Components")
+    for i in issues:
+        color = "red" if i.severity == "error" else "yellow"
+        t.add_row(
+            f"[{color}]{i.severity}[/{color}]",
+            i.rule,
+            i.detail,
+            ", ".join(i.component_ids),
+        )
+    console.print(t)
+    errors = sum(1 for i in issues if i.severity == "error")
+    if errors:
+        _fail(f"{errors} compatibility error(s)")
+
+
 @app.command()
 def status(
     project: Path,
@@ -1689,6 +1733,7 @@ def requirements_report(
                 "target": r.describe(),
                 "achieved": achieved.get(r.id, ""),
                 "gates": req_to_gates.get(r.id, []),
+                "source": r.source,
                 "derived_from": r.derived_from,
                 "rationale": r.rationale,
             })
@@ -1699,15 +1744,15 @@ def requirements_report(
     for cat in sorted(by_cat, key=lambda c: c.value):
         cat_reqs = by_cat[cat]
         t = Table(title=f"{cat.value} ({len(cat_reqs)})")
-        for col in ("ID", "Requirement", "Target", "Achieved", "Gates", "Derived from"):
+        for col in ("ID", "Requirement", "Target", "Achieved", "Source", "Gates"):
             t.add_column(col)
         for r in cat_reqs:
             gate_list = ", ".join(req_to_gates.get(r.id, []))
             t.add_row(
                 r.id, r.name, r.describe(),
                 achieved.get(r.id, "—"),
+                r.source or "—",
                 gate_list or "—",
-                ", ".join(r.derived_from) if r.derived_from else "—",
             )
         console.print(t)
         console.print()

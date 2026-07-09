@@ -73,6 +73,7 @@ class MissionSpec(BaseModel):
     transport: Literal["none", "single_case_23kg", "two_cases_23kg"] = "none"
     constraints: ConstraintSpec = Field(default_factory=ConstraintSpec)
     avionics_power: PQ["W"] | None = None  # None -> derived default
+    operating_region: str = ""  # e.g. "EU", "US", "ITAR-free"
     margins: MarginOverrides = Field(default_factory=MarginOverrides)
     preferences: PreferenceSpec = Field(default_factory=PreferenceSpec)
 

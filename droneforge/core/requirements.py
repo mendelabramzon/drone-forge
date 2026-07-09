@@ -49,6 +49,7 @@ class Requirement(BaseModel):
     value: ProvQ | float | int | bool | str
     value_hi: ProvQ | None = None  # for op == "range"
     rationale: str = ""
+    source: str = ""  # origin: "mission.yaml", "Appendix A", "regulatory", "derived"
     derived_from: list[str] = Field(default_factory=list)  # mission keys / REQ ids
     derivation: str = ""  # human-readable rule, printed in the report
 

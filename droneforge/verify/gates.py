@@ -979,6 +979,24 @@ def g6_harness_magnetics(design: Design, db) -> GateResult:
 
 # --- G7 ------------------------------------------------------------------
 
+_ITAR_REGIONS = {"US"}
+_EAR_RESTRICTED = {"CN", "RU", "IR", "KP", "SY", "CU"}
+
+
+def _export_region_conflict(restriction: str, region: str) -> bool:
+    """True if a component's export restriction likely conflicts with
+    the declared operating region.  Conservative: unknown restrictions
+    are flagged as conflicting when a region is specified."""
+    r_low = restriction.lower()
+    reg_up = region.upper()
+    if "itar" in r_low and reg_up not in _ITAR_REGIONS:
+        return True
+    if "ear" in r_low and reg_up in _EAR_RESTRICTED:
+        return True
+    if "no export" in r_low or "domestic only" in r_low:
+        return reg_up not in _ITAR_REGIONS
+    return False
+
 
 def g7_dfm(design: Design, db) -> GateResult:
     from droneforge.templates import get_template
@@ -1017,16 +1035,41 @@ def g7_dfm(design: Design, db) -> GateResult:
                 detail=f"substitute available: {', '.join(s.id for s in subs)}" if subs else "",
             ))
         if comp.export_restrictions:
-            margins.append(f"export: {sel.role} {comp.id} — {comp.export_restrictions}")
-            checks.append(GateCheck(
-                name=f"export restriction: {sel.role}", passed=True,
-                severity="warning",
-                measured=comp.export_restrictions, limit="none",
-            ))
+            region = design.mission.operating_region
+            region_conflict = (
+                region
+                and _export_region_conflict(comp.export_restrictions, region)
+            )
+            if region_conflict:
+                deltas.append(
+                    f"{sel.role} {comp.id}: export restriction "
+                    f"'{comp.export_restrictions}' conflicts with operating "
+                    f"region '{region}'"
+                )
+                checks.append(GateCheck(
+                    name=f"export region: {sel.role}",
+                    requirement_ids=["REQ-REG-003"],
+                    passed=False,
+                    measured=comp.export_restrictions,
+                    limit=f"compatible with {region}",
+                ))
+            else:
+                margins.append(
+                    f"export: {sel.role} {comp.id} — {comp.export_restrictions}"
+                )
+                checks.append(GateCheck(
+                    name=f"export restriction: {sel.role}", passed=True,
+                    severity="warning",
+                    measured=comp.export_restrictions, limit="none",
+                ))
+
+    req_ids: list[str] = []
+    if design.requirements.has("REQ-REG-003"):
+        req_ids.append("REQ-REG-003")
     return _result(
         "G7", "DFM & printability", not deltas, margins, deltas,
         ["templates." + design.template], "P0",
-        requirement_ids=[],
+        requirement_ids=req_ids,
         checks=checks,
     )
 

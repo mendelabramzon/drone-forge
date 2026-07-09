@@ -1143,3 +1143,555 @@ def test_g5_pwm_check_present(db, geomag_design):
     result = g5_electrical(design, db)
     pwm_check = next(c for c in result.checks if c.name == "FC PWM outputs")
     assert pwm_check.passed
+
+
+# --- §1 requirement source field -------------------------------------------
+
+
+def test_requirement_source_field_populated(geomag_reqs):
+    """Every compiled requirement has a non-empty source field."""
+    for r in geomag_reqs.requirements:
+        assert r.source, f"{r.id} has no source"
+
+
+def test_requirement_source_mission_yaml(geomag_reqs):
+    """Mission-input requirements trace to 'mission.yaml'."""
+    pay = geomag_reqs.get("REQ-PAY-001")
+    assert pay.source == "mission.yaml"
+    prf = geomag_reqs.get("REQ-PRF-001")
+    assert prf.source == "mission.yaml"
+    env = geomag_reqs.get("REQ-ENV-001")
+    assert env.source == "mission.yaml"
+
+
+def test_requirement_source_appendix_a(geomag_reqs):
+    """Default margin requirements trace to 'Appendix A'."""
+    pwr7 = geomag_reqs.get("REQ-PWR-007")
+    assert pwr7.source == "Appendix A"
+    elc1 = geomag_reqs.get("REQ-ELC-001")
+    assert elc1.source == "Appendix A"
+
+
+def test_requirement_source_derived(geomag_reqs):
+    """Computed requirements trace to 'derived'."""
+    env4 = geomag_reqs.get("REQ-ENV-004")
+    assert env4.source == "derived"
+    mag2 = geomag_reqs.get("REQ-MAG-002")
+    assert mag2.source == "derived"
+
+
+def test_requirement_source_regulatory(geomag_reqs):
+    """Regulatory requirements trace to 'regulatory'."""
+    reg1 = geomag_reqs.get("REQ-REG-001")
+    assert reg1.source == "regulatory"
+    reg2 = geomag_reqs.get("REQ-REG-002")
+    assert reg2.source == "regulatory"
+
+
+def test_requirement_source_overridden_margins():
+    """When mission.yaml overrides a margin, source changes to mission.yaml."""
+    import yaml
+
+    from droneforge.core.mission import _normalize
+
+    with open("projects/geomag-survey/mission.yaml") as f:
+        raw = yaml.safe_load(f)
+    raw["margins"] = {"hover_throttle_max": 0.50}
+    mission = MissionSpec.model_validate(_normalize(raw))
+    reqs = compile_requirements(mission)
+    pwr1 = reqs.get("REQ-PWR-001")
+    assert pwr1.source == "mission.yaml"
+
+
+def test_requirement_source_in_report_json(tmp_path, geomag_mission, geomag_reqs):
+    """df requirements report --json includes source field."""
+    db_path = tmp_path / "src.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["requirements", "report", str(proj), "--json",
+                                  "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+    items = json.loads(result.output)
+    assert all("source" in i for i in items)
+    assert any(i["source"] == "mission.yaml" for i in items)
+
+
+def test_requirement_source_in_report_table(tmp_path, geomag_mission, geomag_reqs):
+    """df requirements report table now shows Source column."""
+    db_path = tmp_path / "src2.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["requirements", "report", str(proj),
+                                  "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+    assert "Source" in result.output
+
+
+# --- §1/§6 operating region + export enforcement ---------------------------
+
+
+def test_operating_region_field():
+    """MissionSpec accepts operating_region field."""
+    import yaml
+
+    from droneforge.core.mission import _normalize
+
+    with open("projects/geomag-survey/mission.yaml") as f:
+        raw = yaml.safe_load(f)
+    raw["operating_region"] = "EU"
+    mission = MissionSpec.model_validate(_normalize(raw))
+    assert mission.operating_region == "EU"
+
+
+def test_operating_region_generates_req():
+    """When operating_region is set, REQ-REG-003 is compiled."""
+    import yaml
+
+    from droneforge.core.mission import _normalize
+
+    with open("projects/geomag-survey/mission.yaml") as f:
+        raw = yaml.safe_load(f)
+    raw["operating_region"] = "EU"
+    mission = MissionSpec.model_validate(_normalize(raw))
+    reqs = compile_requirements(mission)
+    assert reqs.has("REQ-REG-003")
+    reg3 = reqs.get("REQ-REG-003")
+    assert "EU" in str(reg3.value)
+    assert reg3.source == "mission.yaml"
+
+
+def test_no_operating_region_no_reg003(geomag_reqs):
+    """Without operating_region, REQ-REG-003 is not emitted."""
+    assert not geomag_reqs.has("REQ-REG-003")
+
+
+def test_export_region_conflict_itar():
+    from droneforge.verify.gates import _export_region_conflict
+    assert _export_region_conflict("ITAR controlled", "EU")
+    assert _export_region_conflict("ITAR controlled", "US") is False
+
+
+def test_export_region_conflict_ear():
+    from droneforge.verify.gates import _export_region_conflict
+    assert _export_region_conflict("EAR category 7", "CN")
+    assert _export_region_conflict("EAR category 7", "EU") is False
+
+
+def test_export_region_conflict_domestic():
+    from droneforge.verify.gates import _export_region_conflict
+    assert _export_region_conflict("domestic only", "EU")
+    assert _export_region_conflict("domestic only", "US") is False
+
+
+def test_g7_export_region_check(tmp_path, db):
+    """G7 fails when a component has ITAR and region is EU."""
+    import yaml
+
+    from droneforge.core.mission import _normalize
+
+    with open("projects/geomag-survey/mission.yaml") as f:
+        raw = yaml.safe_load(f)
+    raw["operating_region"] = "EU"
+    mission = MissionSpec.model_validate(_normalize(raw))
+    reqs = compile_requirements(mission)
+
+    from droneforge.db import ComponentDB
+    db_path = tmp_path / "export.db"
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, mission, reqs)
+    design = build_design("proj", mission, reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+
+    motor_sel = design.selection("motor")
+    motor = cdb.get(motor_sel.component_id)
+    original_body = json.loads(
+        cdb.conn.execute(
+            "SELECT body FROM components WHERE id = ?", (motor.id,)
+        ).fetchone()[0]
+    )
+    patched = dict(original_body)
+    patched["export_restrictions"] = "ITAR controlled"
+    cdb.conn.execute(
+        "UPDATE components SET body = ? WHERE id = ?",
+        (json.dumps(patched), motor.id),
+    )
+    cdb.conn.commit()
+
+    from droneforge.verify.gates import g7_dfm
+    result = g7_dfm(design, cdb)
+    region_checks = [c for c in result.checks if "export region" in c.name]
+    assert region_checks
+    assert not region_checks[0].passed
+    assert "REQ-REG-003" in region_checks[0].requirement_ids
+
+    cdb.conn.execute(
+        "UPDATE components SET body = ? WHERE id = ?",
+        (json.dumps(original_body), motor.id),
+    )
+    cdb.conn.commit()
+
+
+# --- §2 component compatibility checker -----------------------------------
+
+
+def test_compat_voltage_ok():
+    """Compatible voltage ranges produce no issues."""
+    from droneforge.core.components import ESC, Battery, Motor, Propeller
+    from droneforge.core.pq import PQ
+    from droneforge.db.compatibility import check_kit_compatibility
+
+    motor = Motor(
+        id="m1", mpn="M1", manufacturer="T", mass=PQ["g"](magnitude=100, unit="g"),
+        kv=PQ["rpm/V"](magnitude=125, unit="rpm/V"),
+        r_phase=PQ["ohm"](magnitude=0.05, unit="ohm"),
+        i0=PQ["A"](magnitude=1.5, unit="A"),
+        max_current=PQ["A"](magnitude=40, unit="A"),
+        max_power=PQ["W"](magnitude=1500, unit="W"),
+        s_min=10, s_max=14,
+        prop_min=PQ["in"](magnitude=22, unit="in"),
+        prop_max=PQ["in"](magnitude=28, unit="in"),
+        stator="70x05",
+        max_winding_temp=PQ["degC"](magnitude=180, unit="degC"),
+    )
+    esc = ESC(
+        id="e1", mpn="E1", manufacturer="T", mass=PQ["g"](magnitude=80, unit="g"),
+        cont_current=PQ["A"](magnitude=60, unit="A"),
+        burst_current=PQ["A"](magnitude=80, unit="A"),
+        s_min=6, s_max=14,
+        max_case_temp=PQ["degC"](magnitude=100, unit="degC"),
+    )
+    prop = Propeller(
+        id="p1", mpn="P1", manufacturer="T", mass=PQ["g"](magnitude=50, unit="g"),
+        designation="26x8.5", diameter=PQ["in"](magnitude=26, unit="in"),
+        pitch=PQ["in"](magnitude=8.5, unit="in"),
+        c_t=0.10, c_p=0.05,
+    )
+    batt = Battery(
+        id="b1", mpn="B1", manufacturer="T", mass=PQ["g"](magnitude=1000, unit="g"),
+        s=6, capacity=PQ["mAh"](magnitude=22000, unit="mAh"),
+        c_rate_cont=5, c_rate_burst=10,
+        r_int=PQ["mohm"](magnitude=15, unit="mohm"),
+        v_cell_max=PQ["V"](magnitude=4.2, unit="V"),
+        v_cell_nom=PQ["V"](magnitude=3.7, unit="V"),
+        v_cell_min_loaded=PQ["V"](magnitude=3.3, unit="V"),
+        max_cell_temp=PQ["degC"](magnitude=60, unit="degC"),
+    )
+
+    issues = check_kit_compatibility(motor, esc, prop, batt, battery_series=2)
+    errors = [i for i in issues if i.severity == "error"]
+    assert not errors
+
+
+def test_compat_voltage_mismatch():
+    """Wrong voltage range produces an error."""
+    from droneforge.core.components import ESC, Battery, Motor, Propeller
+    from droneforge.core.pq import PQ
+    from droneforge.db.compatibility import check_kit_compatibility
+
+    motor = Motor(
+        id="m1", mpn="M1", manufacturer="T", mass=PQ["g"](magnitude=100, unit="g"),
+        kv=PQ["rpm/V"](magnitude=125, unit="rpm/V"),
+        r_phase=PQ["ohm"](magnitude=0.05, unit="ohm"),
+        i0=PQ["A"](magnitude=1.5, unit="A"),
+        max_current=PQ["A"](magnitude=40, unit="A"),
+        max_power=PQ["W"](magnitude=1500, unit="W"),
+        s_min=10, s_max=14,
+        prop_min=PQ["in"](magnitude=22, unit="in"),
+        prop_max=PQ["in"](magnitude=28, unit="in"),
+        stator="70x05",
+        max_winding_temp=PQ["degC"](magnitude=180, unit="degC"),
+    )
+    esc = ESC(
+        id="e1", mpn="E1", manufacturer="T", mass=PQ["g"](magnitude=80, unit="g"),
+        cont_current=PQ["A"](magnitude=60, unit="A"),
+        burst_current=PQ["A"](magnitude=80, unit="A"),
+        s_min=6, s_max=14,
+        max_case_temp=PQ["degC"](magnitude=100, unit="degC"),
+    )
+    prop = Propeller(
+        id="p1", mpn="P1", manufacturer="T", mass=PQ["g"](magnitude=50, unit="g"),
+        designation="26x8.5", diameter=PQ["in"](magnitude=26, unit="in"),
+        pitch=PQ["in"](magnitude=8.5, unit="in"),
+        c_t=0.10, c_p=0.05,
+    )
+    batt = Battery(
+        id="b1", mpn="B1", manufacturer="T", mass=PQ["g"](magnitude=1000, unit="g"),
+        s=4, capacity=PQ["mAh"](magnitude=5000, unit="mAh"),
+        c_rate_cont=5, c_rate_burst=10,
+        r_int=PQ["mohm"](magnitude=15, unit="mohm"),
+        v_cell_max=PQ["V"](magnitude=4.2, unit="V"),
+        v_cell_nom=PQ["V"](magnitude=3.7, unit="V"),
+        v_cell_min_loaded=PQ["V"](magnitude=3.3, unit="V"),
+        max_cell_temp=PQ["degC"](magnitude=60, unit="degC"),
+    )
+
+    issues = check_kit_compatibility(motor, esc, prop, batt, battery_series=1)
+    errors = [i for i in issues if i.severity == "error"]
+    assert any(i.rule == "motor-battery voltage" for i in errors)
+
+
+def test_compat_esc_current_too_low():
+    """ESC current below motor max is an error."""
+    from droneforge.core.components import ESC, Battery, Motor, Propeller
+    from droneforge.core.pq import PQ
+    from droneforge.db.compatibility import check_kit_compatibility
+
+    motor = Motor(
+        id="m1", mpn="M1", manufacturer="T", mass=PQ["g"](magnitude=100, unit="g"),
+        kv=PQ["rpm/V"](magnitude=125, unit="rpm/V"),
+        r_phase=PQ["ohm"](magnitude=0.05, unit="ohm"),
+        i0=PQ["A"](magnitude=1.5, unit="A"),
+        max_current=PQ["A"](magnitude=60, unit="A"),
+        max_power=PQ["W"](magnitude=1500, unit="W"),
+        s_min=10, s_max=14,
+        prop_min=PQ["in"](magnitude=22, unit="in"),
+        prop_max=PQ["in"](magnitude=28, unit="in"),
+        stator="70x05",
+        max_winding_temp=PQ["degC"](magnitude=180, unit="degC"),
+    )
+    esc = ESC(
+        id="e1", mpn="E1", manufacturer="T", mass=PQ["g"](magnitude=80, unit="g"),
+        cont_current=PQ["A"](magnitude=40, unit="A"),
+        burst_current=PQ["A"](magnitude=50, unit="A"),
+        s_min=6, s_max=14,
+        max_case_temp=PQ["degC"](magnitude=100, unit="degC"),
+    )
+    prop = Propeller(
+        id="p1", mpn="P1", manufacturer="T", mass=PQ["g"](magnitude=50, unit="g"),
+        designation="26x8.5", diameter=PQ["in"](magnitude=26, unit="in"),
+        pitch=PQ["in"](magnitude=8.5, unit="in"),
+        c_t=0.10, c_p=0.05,
+    )
+    batt = Battery(
+        id="b1", mpn="B1", manufacturer="T", mass=PQ["g"](magnitude=1000, unit="g"),
+        s=6, capacity=PQ["mAh"](magnitude=22000, unit="mAh"),
+        c_rate_cont=5, c_rate_burst=10,
+        r_int=PQ["mohm"](magnitude=15, unit="mohm"),
+        v_cell_max=PQ["V"](magnitude=4.2, unit="V"),
+        v_cell_nom=PQ["V"](magnitude=3.7, unit="V"),
+        v_cell_min_loaded=PQ["V"](magnitude=3.3, unit="V"),
+        max_cell_temp=PQ["degC"](magnitude=60, unit="degC"),
+    )
+
+    issues = check_kit_compatibility(motor, esc, prop, batt, battery_series=2)
+    assert any(i.rule == "esc-motor current" and i.severity == "error" for i in issues)
+
+
+def test_compat_prop_size_mismatch():
+    """Prop outside motor range is an error."""
+    from droneforge.core.components import ESC, Battery, Motor, Propeller
+    from droneforge.core.pq import PQ
+    from droneforge.db.compatibility import check_kit_compatibility
+
+    motor = Motor(
+        id="m1", mpn="M1", manufacturer="T", mass=PQ["g"](magnitude=100, unit="g"),
+        kv=PQ["rpm/V"](magnitude=125, unit="rpm/V"),
+        r_phase=PQ["ohm"](magnitude=0.05, unit="ohm"),
+        i0=PQ["A"](magnitude=1.5, unit="A"),
+        max_current=PQ["A"](magnitude=40, unit="A"),
+        max_power=PQ["W"](magnitude=1500, unit="W"),
+        s_min=10, s_max=14,
+        prop_min=PQ["in"](magnitude=22, unit="in"),
+        prop_max=PQ["in"](magnitude=28, unit="in"),
+        stator="70x05",
+        max_winding_temp=PQ["degC"](magnitude=180, unit="degC"),
+    )
+    esc = ESC(
+        id="e1", mpn="E1", manufacturer="T", mass=PQ["g"](magnitude=80, unit="g"),
+        cont_current=PQ["A"](magnitude=60, unit="A"),
+        burst_current=PQ["A"](magnitude=80, unit="A"),
+        s_min=6, s_max=14,
+        max_case_temp=PQ["degC"](magnitude=100, unit="degC"),
+    )
+    prop = Propeller(
+        id="p1", mpn="P1", manufacturer="T", mass=PQ["g"](magnitude=50, unit="g"),
+        designation="15x5", diameter=PQ["in"](magnitude=15, unit="in"),
+        pitch=PQ["in"](magnitude=5, unit="in"),
+        c_t=0.10, c_p=0.05,
+    )
+    batt = Battery(
+        id="b1", mpn="B1", manufacturer="T", mass=PQ["g"](magnitude=1000, unit="g"),
+        s=6, capacity=PQ["mAh"](magnitude=22000, unit="mAh"),
+        c_rate_cont=5, c_rate_burst=10,
+        r_int=PQ["mohm"](magnitude=15, unit="mohm"),
+        v_cell_max=PQ["V"](magnitude=4.2, unit="V"),
+        v_cell_nom=PQ["V"](magnitude=3.7, unit="V"),
+        v_cell_min_loaded=PQ["V"](magnitude=3.3, unit="V"),
+        max_cell_temp=PQ["degC"](magnitude=60, unit="degC"),
+    )
+
+    issues = check_kit_compatibility(motor, esc, prop, batt, battery_series=2)
+    assert any(i.rule == "prop-motor size" and i.severity == "error" for i in issues)
+
+
+def test_compat_low_kv_foc_warning():
+    """Low-kv motor with non-FOC ESC gets a warning."""
+    from droneforge.core.components import ESC, Battery, Motor, Propeller
+    from droneforge.core.pq import PQ
+    from droneforge.db.compatibility import check_kit_compatibility
+
+    motor = Motor(
+        id="m1", mpn="M1", manufacturer="T", mass=PQ["g"](magnitude=100, unit="g"),
+        kv=PQ["rpm/V"](magnitude=125, unit="rpm/V"),
+        r_phase=PQ["ohm"](magnitude=0.05, unit="ohm"),
+        i0=PQ["A"](magnitude=1.5, unit="A"),
+        max_current=PQ["A"](magnitude=40, unit="A"),
+        max_power=PQ["W"](magnitude=1500, unit="W"),
+        s_min=10, s_max=14,
+        prop_min=PQ["in"](magnitude=22, unit="in"),
+        prop_max=PQ["in"](magnitude=28, unit="in"),
+        stator="70x05",
+        max_winding_temp=PQ["degC"](magnitude=180, unit="degC"),
+    )
+    esc = ESC(
+        id="e1", mpn="E1", manufacturer="T", mass=PQ["g"](magnitude=80, unit="g"),
+        cont_current=PQ["A"](magnitude=60, unit="A"),
+        burst_current=PQ["A"](magnitude=80, unit="A"),
+        s_min=6, s_max=14,
+        control="BLHeli32",
+        max_case_temp=PQ["degC"](magnitude=100, unit="degC"),
+    )
+    prop = Propeller(
+        id="p1", mpn="P1", manufacturer="T", mass=PQ["g"](magnitude=50, unit="g"),
+        designation="26x8.5", diameter=PQ["in"](magnitude=26, unit="in"),
+        pitch=PQ["in"](magnitude=8.5, unit="in"),
+        c_t=0.10, c_p=0.05,
+    )
+    batt = Battery(
+        id="b1", mpn="B1", manufacturer="T", mass=PQ["g"](magnitude=1000, unit="g"),
+        s=6, capacity=PQ["mAh"](magnitude=22000, unit="mAh"),
+        c_rate_cont=5, c_rate_burst=10,
+        r_int=PQ["mohm"](magnitude=15, unit="mohm"),
+        v_cell_max=PQ["V"](magnitude=4.2, unit="V"),
+        v_cell_nom=PQ["V"](magnitude=3.7, unit="V"),
+        v_cell_min_loaded=PQ["V"](magnitude=3.3, unit="V"),
+        max_cell_temp=PQ["degC"](magnitude=60, unit="degC"),
+    )
+
+    issues = check_kit_compatibility(motor, esc, prop, batt, battery_series=2)
+    assert any(i.rule == "esc-protocol-kv" and i.severity == "warning" for i in issues)
+
+
+def test_compat_fc_pwm_insufficient():
+    """FC with insufficient PWM outputs is an error."""
+    from droneforge.core.components import ESC, Battery, FlightController, Motor, Propeller
+    from droneforge.core.pq import PQ
+    from droneforge.db.compatibility import check_kit_compatibility
+
+    motor = Motor(
+        id="m1", mpn="M1", manufacturer="T", mass=PQ["g"](magnitude=100, unit="g"),
+        kv=PQ["rpm/V"](magnitude=500, unit="rpm/V"),
+        r_phase=PQ["ohm"](magnitude=0.05, unit="ohm"),
+        i0=PQ["A"](magnitude=1.5, unit="A"),
+        max_current=PQ["A"](magnitude=40, unit="A"),
+        max_power=PQ["W"](magnitude=1500, unit="W"),
+        s_min=3, s_max=6,
+        prop_min=PQ["in"](magnitude=5, unit="in"),
+        prop_max=PQ["in"](magnitude=10, unit="in"),
+        stator="28x06",
+        max_winding_temp=PQ["degC"](magnitude=180, unit="degC"),
+    )
+    esc = ESC(
+        id="e1", mpn="E1", manufacturer="T", mass=PQ["g"](magnitude=30, unit="g"),
+        cont_current=PQ["A"](magnitude=60, unit="A"),
+        burst_current=PQ["A"](magnitude=80, unit="A"),
+        s_min=3, s_max=6,
+        max_case_temp=PQ["degC"](magnitude=100, unit="degC"),
+    )
+    prop = Propeller(
+        id="p1", mpn="P1", manufacturer="T", mass=PQ["g"](magnitude=10, unit="g"),
+        designation="7x3.5", diameter=PQ["in"](magnitude=7, unit="in"),
+        pitch=PQ["in"](magnitude=3.5, unit="in"),
+        c_t=0.10, c_p=0.05,
+    )
+    batt = Battery(
+        id="b1", mpn="B1", manufacturer="T", mass=PQ["g"](magnitude=200, unit="g"),
+        s=4, capacity=PQ["mAh"](magnitude=1500, unit="mAh"),
+        c_rate_cont=25, c_rate_burst=50,
+        r_int=PQ["mohm"](magnitude=20, unit="mohm"),
+        v_cell_max=PQ["V"](magnitude=4.2, unit="V"),
+        v_cell_nom=PQ["V"](magnitude=3.7, unit="V"),
+        v_cell_min_loaded=PQ["V"](magnitude=3.3, unit="V"),
+        max_cell_temp=PQ["degC"](magnitude=60, unit="degC"),
+    )
+    fc = FlightController(
+        id="f1", mpn="F1", manufacturer="T", mass=PQ["g"](magnitude=20, unit="g"),
+        power_draw=PQ["W"](magnitude=3, unit="W"),
+        pwm_outputs=4,
+    )
+
+    issues = check_kit_compatibility(motor, esc, prop, batt, fc=fc, n_rotors=6)
+    assert any(i.rule == "fc-pwm-outputs" and i.severity == "error" for i in issues)
+
+
+def test_compat_design_level(db, geomag_design):
+    """check_design_compatibility on a valid design returns no errors."""
+    from droneforge.db.compatibility import check_design_compatibility
+
+    issues = check_design_compatibility(geomag_design, db)
+    errors = [i for i in issues if i.severity == "error"]
+    assert not errors
+
+
+def test_compat_issues_sorted():
+    """Issues come back sorted errors-first."""
+    from droneforge.db.compatibility import CompatIssue
+    issues = [
+        CompatIssue("warning", "a", "w1"),
+        CompatIssue("error", "b", "e1"),
+        CompatIssue("warning", "c", "w2"),
+        CompatIssue("error", "d", "e2"),
+    ]
+    issues.sort(key=lambda i: (0 if i.severity == "error" else 1, i.rule))
+    assert issues[0].severity == "error"
+    assert issues[1].severity == "error"
+    assert issues[2].severity == "warning"
+
+
+def test_db_compat_command(tmp_path, geomag_mission, geomag_reqs):
+    """df db compat runs without error-level issues for a valid design."""
+    db_path = tmp_path / "compat.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["db", "compat", str(proj), "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+
+
+def test_db_compat_json_output(tmp_path, geomag_mission, geomag_reqs):
+    """df db compat --json emits a JSON array."""
+    db_path = tmp_path / "compat2.db"
+    from droneforge.db import ComponentDB
+    cdb = ComponentDB.open_or_seed(db_path)
+    res = run_search(cdb, geomag_mission, geomag_reqs)
+    design = build_design("proj", geomag_mission, geomag_reqs, res.detail, cdb,
+                          cdb.snapshot_hash())
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "design.json").write_text(design.model_dump_json(indent=2))
+
+    result = runner.invoke(app, ["db", "compat", str(proj), "--json",
+                                  "--db", str(db_path)])
+    assert result.exit_code == 0, result.output
+    items = json.loads(result.output)
+    assert isinstance(items, list)

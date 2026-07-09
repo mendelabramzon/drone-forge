@@ -112,6 +112,7 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         req_rows.append([
             r.id, r.category.value, r.name, r.describe(),
             achieved.get(r.id, "—"),
+            r.source or "—",
             r.derivation or r.rationale,
         ])
         req_cls.append("")
@@ -287,7 +288,7 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
             ["System cost", f"${s.cost_usd:,.0f}"],
         ])
         + "<h2>Requirement vs achieved</h2>"
-        + table(["ID", "Category", "Requirement", "Target", "Achieved", "Derivation"],
+        + table(["ID", "Category", "Requirement", "Target", "Achieved", "Source", "Derivation"],
                 req_rows, req_cls)
         + "<h2>Verification gates</h2>"
         + table(["Gate", "Name", "Status", "Requirements", "Margins", "Deltas", "Prov floor"],
