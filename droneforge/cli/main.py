@@ -2211,6 +2211,39 @@ def charts(
         console.print(f"  {f.relative_to(project)}")
 
 
+@app.command()
+def package(
+    project: Path,
+    verify_zip: Path = typer.Option(
+        None, "--verify", help="verify an existing release ZIP instead of building one",
+    ),
+    output: Path = typer.Option(None, "--output", "-o", help="output ZIP path"),
+):
+    """Build a release ZIP (all artifacts + manifest) or verify an existing one."""
+    if verify_zip is not None:
+        from droneforge.artifacts.release import verify_release_zip
+
+        issues = verify_release_zip(verify_zip)
+        if issues:
+            for i in issues:
+                console.print(f"  [red]✗[/red] {i}")
+            _fail(f"{len(issues)} integrity issue(s)")
+        console.print(f"[green]release ZIP verified[/green] — all {verify_zip.stat().st_size // 1024} KB intact")
+        return
+
+    from droneforge.artifacts.release import build_release_zip
+
+    try:
+        with console.status("[bold]packaging release…[/bold]"):
+            zip_path = build_release_zip(project, out_zip=output)
+    except FileNotFoundError as e:
+        _fail(str(e))
+    size_kb = zip_path.stat().st_size / 1024
+    console.print(
+        f"[green]release package[/green] -> {zip_path} ({size_kb:.0f} KB)"
+    )
+
+
 def main():
     app()
 

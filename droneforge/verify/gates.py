@@ -1489,11 +1489,57 @@ def g12_compliance(design: Design) -> GateResult:
         limit="harness synthesized",
     ))
 
+    # requirement source traceability
+    sourced = [r for r in design.requirements.requirements if r.source]
+    unsourced = [r for r in design.requirements.requirements if not r.source]
+    source_pct = len(sourced) / n_reqs * 100 if n_reqs else 0
+    checks.append(GateCheck(
+        name="requirement source traceability", passed=len(unsourced) == 0,
+        severity="warning",
+        measured=f"{len(sourced)}/{n_reqs} ({source_pct:.0f}%)",
+        limit="100% sourced",
+        margin=f"{source_pct:.0f}% sourced" if sourced else "",
+        detail=f"unsourced: {', '.join(r.id for r in unsourced[:5])}"
+        if unsourced else "",
+    ))
+
+    # requirement category breadth
+    categories = {r.category for r in design.requirements.requirements}
+    MIN_CATEGORIES = 3
+    checks.append(GateCheck(
+        name="requirement category breadth", passed=len(categories) >= MIN_CATEGORIES,
+        severity="warning",
+        measured=f"{len(categories)} categories",
+        limit=f">= {MIN_CATEGORIES}",
+        margin=f"{', '.join(sorted(c.value for c in categories))}",
+    ))
+
+    # derived requirements have traceable parents
+    derived = [r for r in design.requirements.requirements
+               if r.source == "derived" or r.derived_from]
+    derived_ok = all(r.derived_from for r in derived) if derived else True
+    checks.append(GateCheck(
+        name="derived requirement traceability",
+        passed=derived_ok, severity="warning",
+        measured=f"{len(derived)} derived requirements",
+        limit="all derived reqs have parent references",
+        detail="" if derived_ok else "some derived requirements lack derived_from",
+    ))
+
+    # generator version present
+    gen_ok = bool(design.generator)
+    checks.append(GateCheck(
+        name="generator version", passed=gen_ok,
+        measured=design.generator or "missing", limit="non-empty",
+    ))
+
     margins = [
         f"design hash {design.design_hash()[:23]}…",
         f"{n_reqs} requirements, {len(design.selections)} selections, "
         f"{len(design.mass_ledger)} mass items",
         f"generator {design.generator}",
+        f"source traceability {source_pct:.0f}%, "
+        f"{len(categories)} requirement categories",
     ]
     ok = all(c.passed for c in checks if c.severity == "blocker")
     return _result(

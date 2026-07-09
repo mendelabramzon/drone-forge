@@ -72,6 +72,34 @@ def _measured_section(design: Design, testlog) -> str:
     )
 
 
+def _accuracy_trend_section(design: Design, testlog) -> str:
+    if testlog is None:
+        return ""
+    from droneforge.artifacts.correlation import accuracy_trend
+
+    snapshots = accuracy_trend(testlog, design.design_hash())
+    if not snapshots:
+        return ""
+    from droneforge.artifacts.charts import accuracy_trend_svg
+
+    chart = accuracy_trend_svg(snapshots)
+    rows = [
+        [s.recorded_utc[:19], s.card_id, s.rig, str(s.n_axes),
+         f"{s.mean_abs_error_pct:.1f}%", f"{s.max_abs_error_pct:.1f}%",
+         "yes" if s.all_in_band else "<span class='fail'>no</span>"]
+        for s in snapshots
+    ]
+    return (
+        "<h2>Accuracy trend</h2>"
+        "<p class='small'>Prediction error over time as bench/flight data "
+        "accumulates. Decreasing error = the test loop is improving the model. "
+        "Out-of-band entries (red ring) mean the build or model needs attention.</p>"
+        + chart
+        + table(["Time", "Card", "Rig", "Axes", "MAE", "Max |Δ|", "In band"],
+                rows)
+    )
+
+
 def _supply_chain_section(supply_chain) -> str:
     if not supply_chain:
         return ""
@@ -320,6 +348,7 @@ def build_report(design: Design, db, gates: GateReport, out_dir: Path,
         + table(["Component", "Parameter", "Value", "Source"], p0_hotspots,
                 ["p0"] * len(p0_hotspots))
         + _measured_section(design, testlog)
+        + _accuracy_trend_section(design, testlog)
     )
     path = out_dir / "report" / "design_report.html"
     write_text(path, html_page(
