@@ -2487,6 +2487,121 @@ def ai_audit(
     console.print(t)
 
 
+@app.command(name="log-check")
+def log_check(
+    log_path: Path = typer.Argument(..., help="path to ArduPilot .bin log file"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+):
+    """Analyze a flight log for vibration, GPS quality, motor balance, and failsafe events."""
+    from droneforge.verify.log_checks import analyze_log
+
+    report = analyze_log(log_path)
+    if as_json:
+        print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+        return
+
+    t = Table(title=f"Log health checks — {report.source}")
+    t.add_column("Check")
+    t.add_column("Status")
+    t.add_column("Measured")
+    t.add_column("Threshold")
+    t.add_column("Detail")
+    for c in report.checks:
+        color = "green" if c.passed else "red"
+        status = f"[{color}]{'PASS' if c.passed else 'FAIL'}[/{color}]"
+        t.add_row(
+            c.name, status,
+            str(c.measured) if c.measured is not None else "-",
+            str(c.threshold) if c.threshold is not None else "-",
+            c.detail,
+        )
+    console.print(t)
+
+    failed = report.failed
+    if failed:
+        console.print(f"\n[red]{len(failed)} check(s) failed[/red]")
+    else:
+        console.print("\n[green]all checks passed[/green]")
+
+
+@app.command(name="sitl-report")
+def sitl_report_cmd(
+    project: Path,
+    db: str = typer.Option(None, "--db"),
+):
+    """Generate a standalone SITL scenario report from gate results."""
+    from droneforge.artifacts.sitl_report import build_sitl_report
+    from droneforge.verify.gates import GateReport
+
+    design = _load_design(project)
+    gpath = project / "gates.json"
+    if not gpath.exists():
+        _fail("run `df gate` first — no gates.json found")
+    gate_report = GateReport.model_validate_json(gpath.read_text())
+
+    out_dir = project / "artifacts"
+    paths = build_sitl_report(design, gate_report, out_dir)
+    if not paths:
+        console.print("[yellow]no G8 SITL results in gate report[/yellow]")
+        return
+    for p in paths:
+        console.print(f"  [green]{p}[/green]")
+
+
+@ai_app.command("eval")
+def ai_eval_cmd(
+    eval_set: str = typer.Option(
+        "", "--eval-set", help="path to eval set JSON (empty = builtin)",
+    ),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+):
+    """Run AI extraction accuracy evaluation against ground-truth data."""
+    from droneforge.ai.eval import (
+        BUILTIN_EVAL_SET,
+        eval_summary,
+        load_eval_set,
+        run_eval,
+    )
+
+    if eval_set:
+        cases = load_eval_set(eval_set)
+    else:
+        cases = BUILTIN_EVAL_SET
+
+    # With no extracted data, report the baseline (all missing)
+    extracted: dict[str, dict] = {}
+    results = run_eval(cases, extracted)
+    summary = eval_summary(results)
+
+    if as_json:
+        print(json.dumps(summary, indent=2, sort_keys=True))
+        return
+
+    console.print(f"[bold]AI extraction eval[/bold]  ({summary['n_cases']} cases)")
+    console.print(f"  fields: {summary['total_fields']}")
+    console.print(f"  exact match rate: {summary['exact_rate']:.1%}")
+    console.print(f"  within-tolerance rate: {summary['tolerance_rate']:.1%}")
+    console.print(f"  missing: {summary['missing']}")
+    console.print(f"  wrong: {summary['wrong']}")
+
+    t = Table(title="Per-case results")
+    t.add_column("Component")
+    t.add_column("Kind")
+    t.add_column("Fields", justify="right")
+    t.add_column("Exact", justify="right")
+    t.add_column("Tolerance", justify="right")
+    t.add_column("Missing", justify="right")
+    t.add_column("Accuracy", justify="right")
+    for r in summary["per_case"]:
+        t.add_row(
+            r["component_id"], r["kind"],
+            str(r["total"]), str(r["exact"]),
+            str(r["within_tolerance"]), str(r["missing"]),
+            f"{r['accuracy']:.1%}",
+        )
+    console.print(t)
+
+
 def main():
     app()
 

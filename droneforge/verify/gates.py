@@ -1063,6 +1063,32 @@ def g7_dfm(design: Design, db) -> GateResult:
                     measured=comp.export_restrictions, limit="none",
                 ))
 
+    # keepout volume enforcement
+    keepout_zones = template.keepouts(fit, ctx)
+    if keepout_zones:
+        propulsion_prefixes = ("motor-", "prop-", "esc-", "boom-")
+        for item in design.mass_ledger:
+            if any(item.name.startswith(p) for p in propulsion_prefixes):
+                continue
+            ix = item.x.q.to("mm").magnitude
+            iy = item.y.q.to("mm").magnitude
+            for kz in keepout_zones:
+                if kz.contains(ix, iy):
+                    checks.append(GateCheck(
+                        name=f"keepout: {item.name}",
+                        passed=False, severity="warning",
+                        measured=f"({ix:.0f}, {iy:.0f}) mm",
+                        limit=f"outside {kz.label} (r={kz.radius_mm:.0f} mm)",
+                        detail=f"{item.name} placed inside {kz.label}: {kz.reason}",
+                    ))
+                    margins.append(
+                        f"keepout warning: {item.name} inside {kz.label}"
+                    )
+                    break
+        n_violations = len([c for c in checks if c.name.startswith("keepout:") and not c.passed])
+        if not n_violations:
+            margins.append(f"keepout check: {len(keepout_zones)} zones clear")
+
     req_ids: list[str] = []
     if design.requirements.has("REQ-REG-003"):
         req_ids.append("REQ-REG-003")

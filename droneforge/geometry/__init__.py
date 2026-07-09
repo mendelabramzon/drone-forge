@@ -5,11 +5,12 @@ from droneforge.geometry.api import (
     CutItem,
     DfmViolation,
     FramePart,
+    KeepoutVolume,
     SizingContext,
     TemplateFit,
 )
 
 __all__ = [
     "AirframeTemplate", "AssemblyStep", "BoomSpec", "CutItem", "DfmViolation",
-    "FramePart", "SizingContext", "TemplateFit",
+    "FramePart", "KeepoutVolume", "SizingContext", "TemplateFit",
 ]

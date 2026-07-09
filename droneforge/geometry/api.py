@@ -96,6 +96,30 @@ class CutItem:
     qty: int
 
 
+@dataclass(frozen=True)
+class KeepoutVolume:
+    """A spatial zone where components must not be placed (prop disc, GPS ground plane, etc.).
+
+    Cylindrical exclusion zone centered at (x, y, z) in mm with a horizontal
+    radius and vertical half-extent. The ``contains`` check is 2D (XY plane)
+    by default — adequate for multirotor prop-disc and antenna keepouts.
+    """
+
+    label: str
+    x_mm: float
+    y_mm: float
+    z_mm: float
+    radius_mm: float
+    height_mm: float = 0.0
+    reason: str = ""
+
+    def contains(self, px: float, py: float) -> bool:
+        """True if point (px, py) falls within the horizontal keepout radius."""
+        dx = px - self.x_mm
+        dy = py - self.y_mm
+        return (dx * dx + dy * dy) <= self.radius_mm ** 2
+
+
 @dataclass
 class TemplateFit:
     params: dict
@@ -153,3 +177,26 @@ class AirframeTemplate(ABC):
 
     def cutlist(self, fit: TemplateFit, ctx: SizingContext) -> list[CutItem]:
         return []
+
+    def keepouts(self, fit: TemplateFit, ctx: SizingContext) -> list[KeepoutVolume]:
+        """Spatial keepout zones (prop discs, antenna ground planes, etc.).
+
+        Default: one cylindrical keepout per rotor at the motor position,
+        radius = prop_diameter / 2.  Templates may override to add
+        GPS/magnetometer/antenna keepouts.
+        """
+        prop_r_mm = ctx.prop.diameter.q.to("mm").magnitude / 2.0
+        r_circle = fit.params.get("motor_circle_radius_mm", 0)
+        n = ctx.n_rotors
+        zones: list[KeepoutVolume] = []
+        for k in range(n):
+            a = 2.0 * math.pi * k / n + math.pi / n
+            zones.append(KeepoutVolume(
+                label=f"prop_disc_{k + 1}",
+                x_mm=r_circle * math.cos(a),
+                y_mm=r_circle * math.sin(a),
+                z_mm=0.0,
+                radius_mm=prop_r_mm,
+                reason="propeller rotation zone",
+            ))
+        return zones
