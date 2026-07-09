@@ -19,7 +19,9 @@ app = typer.Typer(no_args_is_help=True, rich_markup_mode=None)
 db_app = typer.Typer(no_args_is_help=True)
 ingest_app = typer.Typer(no_args_is_help=True)
 test_app = typer.Typer(no_args_is_help=True)
+ai_app = typer.Typer(no_args_is_help=True)
 app.add_typer(db_app, name="db", help="Component database")
+app.add_typer(ai_app, name="ai", help="AI sidecar audit & prompts")
 app.add_typer(ingest_app, name="ingest", help="Test-loop ingestion (L8)")
 waiver_app = typer.Typer(no_args_is_help=True)
 app.add_typer(test_app, name="test", help="Test campaign: record results, view the ledger")
@@ -1622,6 +1624,80 @@ def _gates_diff(a, b) -> list[str]:
     return lines
 
 
+@app.command()
+def impact(
+    project: Path,
+    requirement: str = typer.Option("", "--requirement", "-r",
+                                    help="requirement ID to analyze"),
+    compare: Path = typer.Option(None, "--compare", "-c",
+                                 help="other project to compare against"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+):
+    """Show what gates, sizing, and downstream requirements a change affects."""
+    from dataclasses import asdict
+
+    from droneforge.compiler.impact import analyze_impact, compare_requirements
+
+    design = _load_design(project)
+
+    if compare is not None:
+        design_b = _load_design(compare)
+        impacts = compare_requirements(design.requirements, design_b.requirements)
+        if as_json:
+            print(json.dumps([asdict(i) for i in impacts], indent=2))
+            return
+        if not impacts:
+            console.print("[green]requirement sets are identical[/green]")
+            return
+        t = Table(title="Requirement Change Impact Analysis")
+        for col in ("Requirement", "Change", "Severity", "Affected Gates",
+                     "Downstream Reqs", "Sizing Impact"):
+            t.add_column(col)
+        for imp in impacts:
+            sev_color = {"critical": "red", "significant": "yellow",
+                         "informational": "dim"}.get(imp.severity, "white")
+            t.add_row(
+                imp.requirement_id,
+                imp.change_description,
+                f"[{sev_color}]{imp.severity}[/{sev_color}]",
+                ", ".join(imp.affected_gates) or "---",
+                ", ".join(imp.affected_requirements) or "---",
+                ", ".join(imp.affected_sizing) or "---",
+            )
+        console.print(t)
+        n_crit = sum(1 for i in impacts if i.severity == "critical")
+        n_sig = sum(1 for i in impacts if i.severity == "significant")
+        n_info = sum(1 for i in impacts if i.severity == "informational")
+        parts = []
+        if n_crit:
+            parts.append(f"[red]{n_crit} critical[/red]")
+        if n_sig:
+            parts.append(f"[yellow]{n_sig} significant[/yellow]")
+        if n_info:
+            parts.append(f"[dim]{n_info} informational[/dim]")
+        console.print(f"\n[bold]{len(impacts)}[/bold] changes: {', '.join(parts)}")
+
+    elif requirement:
+        try:
+            imp = analyze_impact(requirement, design.requirements)
+        except KeyError:
+            _fail(f"requirement {requirement} not found in {project}")
+        if as_json:
+            print(json.dumps(asdict(imp), indent=2))
+            return
+        sev_color = {"critical": "red", "significant": "yellow",
+                     "informational": "dim"}.get(imp.severity, "white")
+        console.print(f"\n[bold]Impact: {imp.requirement_id}[/bold] ({imp.requirement_name})")
+        console.print(f"  Severity: [{sev_color}]{imp.severity}[/{sev_color}]")
+        console.print(f"  Affected gates: {', '.join(imp.affected_gates) or '(none)'}")
+        console.print(f"  Downstream requirements: "
+                      f"{', '.join(imp.affected_requirements) or '(none)'}")
+        console.print(f"  Sizing impact: {', '.join(imp.affected_sizing) or '(none)'}")
+
+    else:
+        _fail("specify --requirement REQ-xxx or --compare <project>")
+
+
 @waiver_app.command("create")
 def waiver_create(
     project: Path,
@@ -2242,6 +2318,173 @@ def package(
     console.print(
         f"[green]release package[/green] -> {zip_path} ({size_kb:.0f} KB)"
     )
+
+
+@app.command()
+def fleet(
+    projects: list[Path] = typer.Argument(..., help="project directories to scan for testlog.json"),
+    db: str = typer.Option(None, "--db", help="component DB path (default ./droneforge.db)"),
+    min_vehicles: int = typer.Option(3, "--min-vehicles", help="minimum distinct vehicles for P3 upgrade"),
+    max_cv: float = typer.Option(0.10, "--max-cv", help="maximum coefficient of variation for P3 upgrade"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="show what would upgrade without changing the DB"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+):
+    """Fleet-level P3 aggregation: correlate measurements across vehicles."""
+    from droneforge.db.fleet import (
+        collect_fleet_data,
+        fleet_statistics,
+        upgrade_to_p3,
+    )
+
+    cdb = _open_db(db)
+
+    # Validate project directories
+    for p in projects:
+        if not p.is_dir():
+            _fail(f"{p} is not a directory")
+
+    records = collect_fleet_data(projects, cdb)
+    if not records:
+        if as_json:
+            print(json.dumps({"records": 0, "stats": [], "upgrades": []}, indent=2))
+        else:
+            console.print("[dim]no fleet data found — ensure projects have testlog.json with correlation records[/dim]")
+        return
+
+    stats = fleet_statistics(records)
+    results = upgrade_to_p3(cdb, stats, min_vehicles=min_vehicles,
+                            max_cv=max_cv, dry_run=dry_run)
+
+    if as_json:
+        print(json.dumps({
+            "records": len(records),
+            "stats": [
+                {
+                    "component_id": s.component_id, "param": s.param,
+                    "n_vehicles": s.n_vehicles, "n_measurements": s.n_measurements,
+                    "mean": s.mean, "std": s.std, "unit": s.unit,
+                    "confidence_pct": round(s.confidence_pct, 2),
+                }
+                for s in stats
+            ],
+            "upgrades": results,
+        }, indent=2, sort_keys=True))
+        return
+
+    if dry_run:
+        console.print("[yellow]DRY RUN — no DB changes[/yellow]\n")
+
+    console.print(f"[bold]fleet data:[/bold] {len(records)} measurements from "
+                  f"{len(set(r.vehicle_id for r in records))} vehicle(s)\n")
+
+    t = Table(title=f"Fleet P3 aggregation ({len(stats)} parameter groups)")
+    t.add_column("Component")
+    t.add_column("Parameter")
+    t.add_column("Vehicles", justify="right")
+    t.add_column("Measurements", justify="right")
+    t.add_column("Mean", justify="right")
+    t.add_column("Std", justify="right")
+    t.add_column("CV%", justify="right")
+    t.add_column("Status")
+    for r in results:
+        cv_pct = r["cv"] * 100
+        status = r["status"]
+        reason = r["reason"]
+        if status == "UPGRADE":
+            status_str = "[green]UPGRADE[/green]"
+        else:
+            status_str = f"[yellow]SKIP[/yellow] {reason}"
+        t.add_row(
+            r["component_id"], r["param"],
+            str(r["n_vehicles"]), str(r["n_measurements"]),
+            f"{r['mean']:.4g}", f"{r['std']:.4g}",
+            f"{cv_pct:.1f}%",
+            status_str,
+        )
+    console.print(t)
+
+    upgraded = [r for r in results if r["status"] == "UPGRADE"]
+    skipped = [r for r in results if r["status"] == "SKIP"]
+    if upgraded:
+        action = "would upgrade" if dry_run else "upgraded"
+        console.print(f"\n[green]{len(upgraded)} parameter(s) {action} to P3[/green]")
+    if skipped:
+        console.print(f"[yellow]{len(skipped)} parameter(s) skipped[/yellow]")
+
+
+@ai_app.command("audit")
+def ai_audit(
+    log_path: str = typer.Option("ai_audit.jsonl", "--log", help="path to AI audit JSONL"),
+    prompt: str = typer.Option(None, "--prompt", help="filter by prompt name"),
+    summary: bool = typer.Option(False, "--summary", help="show aggregate stats"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+):
+    """Show AI operation audit log — recent LLM calls, timing, and errors."""
+    from droneforge.ai.audit import AIAuditLog
+
+    audit_log = AIAuditLog(Path(log_path))
+
+    if summary:
+        s = audit_log.summary()
+        if as_json:
+            print(json.dumps(s, indent=2, sort_keys=True))
+            return
+        if s["total"] == 0:
+            console.print("[dim]no AI operations recorded yet[/dim]")
+            return
+        console.print(f"[bold]AI operations summary[/bold]  ({s['total']} total)")
+        if s["avg_duration_ms"] is not None:
+            console.print(f"  avg duration: {s['avg_duration_ms']} ms")
+        t = Table(title="by prompt")
+        t.add_column("Prompt")
+        t.add_column("Count", justify="right")
+        for name, count in sorted(s["by_prompt"].items()):
+            t.add_row(name, str(count))
+        console.print(t)
+        t = Table(title="by status")
+        t.add_column("Status")
+        t.add_column("Count", justify="right")
+        for status, count in sorted(s["by_status"].items()):
+            color = "green" if status == "success" else "red"
+            t.add_row(f"[{color}]{status}[/{color}]", str(count))
+        console.print(t)
+        return
+
+    ops = audit_log.operations(prompt_name=prompt)
+    if as_json:
+        from dataclasses import asdict as _asdict
+        print(json.dumps([_asdict(o) for o in ops], indent=2, sort_keys=True))
+        return
+
+    if not ops:
+        console.print("[dim]no AI operations recorded yet[/dim]")
+        return
+
+    t = Table(title=f"AI operations ({len(ops)})")
+    t.add_column("Time")
+    t.add_column("Prompt")
+    t.add_column("Ver", justify="right")
+    t.add_column("Model")
+    t.add_column("Status")
+    t.add_column("Duration", justify="right")
+    t.add_column("Tokens (in/out)", justify="right")
+    for o in ops:
+        color = "green" if o.status == "success" else "red"
+        dur = f"{o.duration_ms} ms" if o.duration_ms is not None else "-"
+        tokens = (
+            f"{o.input_tokens}/{o.output_tokens}"
+            if o.input_tokens is not None else "-"
+        )
+        t.add_row(
+            o.timestamp_utc[:19],
+            o.prompt_id,
+            str(o.prompt_version),
+            o.model_id or "-",
+            f"[{color}]{o.status}[/{color}]",
+            dur,
+            tokens,
+        )
+    console.print(t)
 
 
 def main():

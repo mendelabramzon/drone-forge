@@ -22,8 +22,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from droneforge.core.design import Design
 from droneforge.core.provenance import Provenance, weakest
 from droneforge.core.units import Quantity, qty
-from droneforge.electrical import synthesize_harness
 from droneforge.electrical import rules as elec_rules
+from droneforge.electrical import synthesize_harness
 from droneforge.kernels import battery as kbatt
 from droneforge.kernels import frequency, massprops, powertrain, structure, thermal
 
@@ -1080,11 +1080,51 @@ def g7_dfm(design: Design, db) -> GateResult:
 def g8_sitl(design: Design, db) -> GateResult:
     from droneforge.verify import sitl
 
-    status, margins, deltas = sitl.run_virtual_flight(design, db)
+    scenario_results = sitl.run_sitl_scenarios(design, db)
+
+    # severity map: nominal is a blocker; wind/failsafe are stretch goals
+    _SEVERITY: dict[str, str] = {
+        "nominal": "blocker",
+        "wind": "warning",
+        "battery_failsafe": "warning",
+        "gps_failsafe": "warning",
+    }
+
+    checks: list[GateCheck] = []
+    all_margins: list[str] = []
+    all_deltas: list[str] = []
+
+    for name, (status, margins, deltas) in scenario_results.items():
+        severity = _SEVERITY.get(name, "warning")
+        passed = status in ("PASS", "SKIP")
+        checks.append(GateCheck(
+            name=f"SITL scenario: {name}",
+            requirement_ids=["REQ-SIM-001"],
+            passed=passed,
+            severity=severity,
+            measured=status,
+            limit="PASS or SKIP",
+            margin="; ".join(margins) if margins else "",
+            detail="; ".join(deltas) if deltas else "",
+        ))
+        all_margins.extend(margins)
+        all_deltas.extend(deltas)
+
+    # overall G8 passes only if nominal passes (or skips)
+    nominal_status = scenario_results.get("nominal", ("FAIL", [], []))[0]
+    if nominal_status == "SKIP":
+        overall = "SKIP"
+    elif nominal_status == "PASS":
+        overall = "PASS"
+    else:
+        overall = "FAIL"
+
     return GateResult(
-        id="G8", name="SITL virtual flight", status=status,
+        id="G8", name="SITL virtual flight", status=overall,
         requirement_ids=["REQ-SIM-001"],
-        margins=margins, deltas=deltas, kernels=["verify.sitl (ArduPilot)"],
+        checks=checks,
+        margins=all_margins, deltas=all_deltas if overall == "FAIL" else [],
+        kernels=["verify.sitl (ArduPilot)"],
         provenance_floor="P0",
     )
 
