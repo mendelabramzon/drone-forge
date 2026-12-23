@@ -4,6 +4,18 @@
 version bump re-identifies designs, so demo projects are re-compiled in the
 same commit that bumps it.
 
+## Unreleased
+
+- **`df verify` replays how the design was chosen.** `design.lock` now records
+  the selection policy and any pinned candidate. Before, verify always used the
+  default policy, so a design made with `--policy`, `--pick` or
+  `--keep-selections` could not pass.
+- **`df verify-lock` reports gates and margins that were added or removed**
+  since the lock; it used to compare only the ones both sides had.
+- Error messages stay on one line however long the path in them.
+- Demo projects re-compiled for the current mission schema and catalog. The
+  hardware is unchanged; `geomag-survey` is pinned to its 28″ build.
+
 ## 0.2.0 — 2026-07-07 · "Close the loop"
 
 The test half of build–test–fix–test is now real: bench and flight results

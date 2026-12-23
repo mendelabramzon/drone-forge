@@ -39,15 +39,18 @@ budget, hover throttle capped at 50 %. Units are explicit strings
 ## 2. Compile
 
 ```bash
-uv run df compile projects/geomag-survey
+uv run df compile projects/geomag-survey --keep-selections
 ```
 
-Mission → 30 typed requirements → enumerate the catalog (57 combos here) →
-chain-solve each through battery→ESC→motor→prop physics → Pareto. The
-winner on the seed DB: `tube-hexa-heavy / 6 rotors / MN705S-KV125 /
-MF2811 28″ / 12S 22 Ah` — 13.65 kg MTOW, 23.1 min survey endurance,
-$5.8k. `design.json` holds the full solved design (four operating points,
-40-row mass ledger, harness summary); `design.lock` pins its identity.
+Mission → 40 typed requirements → enumerate the catalog (113 combos here) →
+chain-solve each through battery→ESC→motor→prop physics → Pareto. This guide
+follows the build pinned in the project: `tube-hexa-heavy / 6 rotors /
+MN705S-KV125 / MF2811 28″ / 12S 22 Ah` — 13.65 kg MTOW, 23.1 min survey
+endurance, $5.8k. It won when the catalog was smaller; without
+`--keep-selections` today's catalog picks U10II-KV100 with 32″ props
+(14.98 kg, 25.1 min, $6.7k). `design.json` holds the full solved design (four
+operating points, 35-row mass ledger, harness summary); `design.lock` pins its
+identity and how the candidate was chosen, and `df verify` replays that choice.
 
 No feasible candidate? You get the blocking constraints by count — relax
 the mission or grow the DB. Re-compiling after bench work warns if the new

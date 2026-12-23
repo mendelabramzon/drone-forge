@@ -1,19 +1,47 @@
 {
-  "design_hash": "sha256:2c267ec66e2ab3310f35ac8ec5861fad09b796ef60eb62e33789bda34339ef53",
+  "design_hash": "sha256:8782415009c0476914b6513787601ae95565771969d446825c7b0248d1baec22",
   "generator": "droneforge/0.2.0",
-  "db_snapshot": "sha256:d45d89fb9cce9295de18f894a54c9c1dccb01056a552e1e6d9a36c0273907e57",
+  "db_snapshot": "sha256:c80caea80d701d273c6b956b6faada700e7678099623c19984ac4cbadd35377e",
   "results": [
     {
       "id": "G1",
       "name": "Mass & CG",
       "status": "PASS",
       "requirement_ids": [
+        "REQ-PAY-001",
+        "REQ-PAY-002",
         "REQ-MAS-001",
         "REQ-MAS-002",
         "REQ-MAS-003"
       ],
       "severity": "blocker",
       "checks": [
+        {
+          "name": "payload mass",
+          "requirement_ids": [
+            "REQ-PAY-001"
+          ],
+          "passed": true,
+          "measured": "0.800 kg",
+          "limit": "0.800 kg",
+          "margin": "exact match",
+          "confidence": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "payload power",
+          "requirement_ids": [
+            "REQ-PAY-002"
+          ],
+          "passed": true,
+          "measured": "15.0 W",
+          "limit": "15.0 W",
+          "margin": "carried in aux power budget",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
         {
           "name": "ledger closure",
           "requirement_ids": [
@@ -23,6 +51,7 @@
           "measured": "-0.01%",
           "limit": "+/-2%",
           "margin": "+100% of budget",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -35,6 +64,7 @@
           "measured": "0.20 mm",
           "limit": "5 mm",
           "margin": "+4.8 mm",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -45,6 +75,7 @@
           "measured": "Izz 1.215",
           "limit": "0.95 x max(Ixx, Iyy) = 0.583",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         }
@@ -79,7 +110,12 @@
       "requirement_ids": [
         "REQ-PWR-001",
         "REQ-PWR-002",
+        "REQ-PWR-003",
+        "REQ-PWR-004",
+        "REQ-PWR-005",
+        "REQ-PWR-006",
         "REQ-PWR-007",
+        "REQ-PWR-009",
         "REQ-PRF-001"
       ],
       "severity": "blocker",
@@ -93,6 +129,7 @@
           "measured": "20%",
           "limit": "55%",
           "margin": "+64%",
+          "confidence": "worst-case 24% vs limit 55% (P0 ±10%)",
           "severity": "blocker",
           "detail": ""
         },
@@ -105,6 +142,7 @@
           "measured": "5.05",
           "limit": "2.0",
           "margin": "+3.05",
+          "confidence": "worst-case 4.20 vs limit 2.0 (P0 ±10%)",
           "severity": "blocker",
           "detail": ""
         },
@@ -117,6 +155,7 @@
           "measured": "24%",
           "limit": "85%",
           "margin": "+72%",
+          "confidence": "worst-case 29% vs limit 85% (P0 ±10%)",
           "severity": "blocker",
           "detail": ""
         },
@@ -129,6 +168,72 @@
           "measured": "39.4 min",
           "limit": "30 min",
           "margin": "+9.4 min",
+          "confidence": "worst-case 32.8 min vs limit 30 min (P0 ±10%)",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "energy reserve",
+          "requirement_ids": [
+            "REQ-PWR-003"
+          ],
+          "passed": true,
+          "measured": "20%",
+          "limit": "20%",
+          "margin": "applied in sizing",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "depth of discharge",
+          "requirement_ids": [
+            "REQ-PWR-005"
+          ],
+          "passed": true,
+          "measured": "80%",
+          "limit": "80%",
+          "margin": "applied in sizing",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "time reserve",
+          "requirement_ids": [
+            "REQ-PWR-004"
+          ],
+          "passed": true,
+          "measured": "2 min",
+          "limit": "2 min",
+          "margin": "applied in sizing",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "survey power factor",
+          "requirement_ids": [
+            "REQ-PWR-006"
+          ],
+          "passed": true,
+          "measured": "1.15",
+          "limit": "1.15",
+          "margin": "applied in sizing",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "tip speed",
+          "requirement_ids": [
+            "REQ-PWR-009"
+          ],
+          "passed": true,
+          "measured": "85 m/s",
+          "limit": "150 m/s",
+          "margin": "+65 m/s",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         }
@@ -137,7 +242,9 @@
         "hover throttle (thrust fraction) 20% (limit 55%)",
         "thrust ratio 5.05 (min 2.0); motor-out 24% (limit 85%)",
         "endurance 39.4 min (req 30); hover 720.405 W [P0] at design density",
-        "hover efficiency 11.94 gf/W [P0]"
+        "hover efficiency 11.94 gf/W [P0]",
+        "tip speed 85 m/s (limit 150)",
+        "confidence band: P0 (±10%) → worst-case throttle 24%, ratio 4.20, endurance 32.8 min"
       ],
       "deltas": [],
       "kernels": [
@@ -170,6 +277,7 @@
           "measured": "51 C",
           "limit": "100 C",
           "margin": "+49 K",
+          "confidence": "",
           "severity": "blocker",
           "detail": "3.6 W loss, R_th 3.0"
         },
@@ -182,6 +290,7 @@
           "measured": "67 C",
           "limit": "125 C",
           "margin": "+58 K",
+          "confidence": "",
           "severity": "blocker",
           "detail": "5.5 W loss (Cu x1.35)"
         },
@@ -194,6 +303,7 @@
           "measured": "46 C",
           "limit": "60 C",
           "margin": "+14 K",
+          "confidence": "",
           "severity": "blocker",
           "detail": "7.7 W I^2R, +5.5 K adiabatic over the mission"
         }
@@ -229,6 +339,7 @@
           "measured": "15.7 Hz",
           "limit": "clear all ±15% bands",
           "margin": "+52% from nearest band",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -241,14 +352,29 @@
           "measured": "15.7 Hz",
           "limit": "12.0 Hz",
           "margin": "+3.7 Hz",
+          "confidence": "",
           "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "prop tip clearance",
+          "requirement_ids": [
+            "REQ-STR-002"
+          ],
+          "passed": true,
+          "measured": "71 mm",
+          "limit": "36 mm (5% of prop diameter)",
+          "margin": "+36 mm",
+          "confidence": "",
+          "severity": "warning",
           "detail": ""
         }
       ],
       "margins": [
         "hover 1P 38.2 Hz; exclusion bands: 1P hover dwell [32.5, 44.0] Hz; 2P blade-pass [65.0, 87.9] Hz",
         "boom/arm f1 15.7 Hz (tube 3K roll-wrapped 20x18, L 622 mm): clears all bands, margin +52%",
-        "notch plan: track 1P at 38.2 Hz + harmonics mask 3"
+        "notch plan: track 1P at 38.2 Hz + harmonics mask 3",
+        "prop tip clearance 71 mm (spacing 782 mm, prop 711 mm, deflection 0 mm each)"
       ],
       "deltas": [],
       "kernels": [
@@ -276,6 +402,7 @@
       "requirement_ids": [
         "REQ-ELC-001",
         "REQ-ELC-002",
+        "REQ-ELC-003",
         "REQ-ELC-004",
         "REQ-PWR-008"
       ],
@@ -290,6 +417,7 @@
           "measured": "80 A",
           "limit": "1.3x 10.9 = 14.2 A",
           "margin": "+65.8 A",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -302,6 +430,7 @@
           "measured": "1.4%",
           "limit": "2%",
           "margin": "+0.6 pp",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -314,6 +443,7 @@
           "measured": "+3.41 V margin",
           "limit": ">= 0 V",
           "margin": "+3.41 V",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -326,8 +456,22 @@
           "measured": "2.7C",
           "limit": "15C",
           "margin": "+12.3C",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
+        },
+        {
+          "name": "wire temperature rise",
+          "requirement_ids": [
+            "REQ-ELC-003"
+          ],
+          "passed": true,
+          "measured": "29 delta_degC (phase-1)",
+          "limit": "30 delta_degC",
+          "margin": "+1 delta_degC",
+          "confidence": "",
+          "severity": "blocker",
+          "detail": "I²R dissipation per net: batt-series-link 12AWG 5°C (0.2W); mains 12AWG 5°C (0.5W); esc-feed-1 18AWG 6°C (0.6W); phase-1 22AWG 29°C (0.1W); esc-feed-2 18AWG 6°C (0.6W); phase-2 22AWG 29°C (0.1W); esc-feed-3 18AWG 6°C (0.6W); phase-3 22AWG 29°C (0.1W); esc-feed-4 18AWG 6°C (0.6W); phase-4 22AWG 29°C (0.1W); esc-feed-5 18AWG 6°C (0.6W); phase-5 22AWG 29°C (0.1W); esc-feed-6 18AWG 6°C (0.6W); phase-6 22AWG 29°C (0.1W); fc-power 24AWG 2°C (0.0W); radio 26AWG 2°C (0.0W)"
         },
         {
           "name": "connector derating (radio)",
@@ -338,8 +482,57 @@
           "measured": "1.0 A peak",
           "limit": "1 A (80% of 1 A)",
           "margin": "-25%",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
+        },
+        {
+          "name": "FC PWM outputs",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": true,
+          "measured": "14 outputs",
+          "limit": "6 rotors",
+          "margin": "+8 spare",
+          "confidence": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "FC firmware",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "both",
+          "limit": "ardupilot or both",
+          "margin": "compatible",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "FC UART count",
+          "requirement_ids": [
+            "REQ-ELC-001"
+          ],
+          "passed": true,
+          "measured": "6 UARTs",
+          "limit": "3 needed (gnss, radio, gnss2)",
+          "margin": "+3 spare",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "ESC protocol",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "other",
+          "limit": "FOC recommended for low-kv motors",
+          "margin": "kv=125 (FOC threshold: <200)",
+          "confidence": "",
+          "severity": "warning",
+          "detail": "Motor kv 125 — FOC ESCs provide better efficiency and smoother control for low-kv motors"
         }
       ],
       "margins": [
@@ -349,7 +542,17 @@
         "max-cont C-rate 2.7C vs pack 15C cont",
         "connector JST-GH on radio: 125% of derated capacity",
         "note: connector JST-GH on radio at 125% of derated capacity (1.0 A peak vs 1 A derated)",
-        "note: synthesized harness mass 526 g deviates >50% from ledger prior 284 g; update the template prior via L8"
+        "note: signal net 'fc-power' shares routing with 'mains' (42.5 A peak) — shielding recommended",
+        "note: signal net 'esc-signal' shares routing with 'esc-feed-1' (11.5 A peak) — shielding recommended",
+        "note: signal net 'esc-signal' shares routing with 'esc-feed-2' (11.5 A peak) — shielding recommended",
+        "note: signal net 'esc-signal' shares routing with 'esc-feed-3' (11.5 A peak) — shielding recommended",
+        "note: signal net 'esc-signal' shares routing with 'esc-feed-4' (11.5 A peak) — shielding recommended",
+        "note: signal net 'esc-signal' shares routing with 'esc-feed-5' (11.5 A peak) — shielding recommended",
+        "note: signal net 'esc-signal' shares routing with 'esc-feed-6' (11.5 A peak) — shielding recommended",
+        "note: synthesized harness mass 526 g deviates >50% from ledger prior 284 g; update the template prior via L8",
+        "FC Cube Orange+ standard set: 14 PWM outputs for 6 rotors",
+        "FC UARTs: 6 available, 3 needed (gnss, radio, gnss2)",
+        "ESC protocol other on kv 125 motor — FOC recommended"
       ],
       "deltas": [],
       "kernels": [
@@ -378,6 +581,7 @@
           "measured": "all power nets twisted",
           "limit": "all power nets twisted",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         }
@@ -403,7 +607,8 @@
       "checks": [],
       "margins": [
         "template tube-hexa-heavy v0.1.0 (cnc-joints + carbon tubes + sls/fdm secondary)",
-        "sized: 3K roll-wrapped 20x18: f1 15.7 Hz, SF 1.6, tip defl 22.2 mm"
+        "sized: 3K roll-wrapped 20x18: f1 15.7 Hz, SF 1.6, tip defl 22.2 mm",
+        "keepout check: 6 zones clear"
       ],
       "deltas": [],
       "kernels": [
@@ -420,8 +625,64 @@
         "REQ-SIM-001"
       ],
       "severity": "blocker",
-      "checks": [],
+      "checks": [
+        {
+          "name": "SITL scenario: nominal",
+          "requirement_ids": [
+            "REQ-SIM-001"
+          ],
+          "passed": true,
+          "measured": "SKIP",
+          "limit": "PASS or SKIP",
+          "margin": "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain",
+          "confidence": "",
+          "severity": "blocker",
+          "detail": ""
+        },
+        {
+          "name": "SITL scenario: wind",
+          "requirement_ids": [
+            "REQ-SIM-001"
+          ],
+          "passed": true,
+          "measured": "SKIP",
+          "limit": "PASS or SKIP",
+          "margin": "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "SITL scenario: battery_failsafe",
+          "requirement_ids": [
+            "REQ-SIM-001"
+          ],
+          "passed": true,
+          "measured": "SKIP",
+          "limit": "PASS or SKIP",
+          "margin": "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "SITL scenario: gps_failsafe",
+          "requirement_ids": [
+            "REQ-SIM-001"
+          ],
+          "passed": true,
+          "measured": "SKIP",
+          "limit": "PASS or SKIP",
+          "margin": "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        }
+      ],
       "margins": [
+        "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain",
+        "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain",
+        "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain",
         "SITL not available: 'arducopter' not on PATH — build ArduPilot SITL (./waf configure --board sitl && ./waf copter) or install via sim_vehicle.py toolchain"
       ],
       "deltas": [],
@@ -435,16 +696,22 @@
       "id": "G9",
       "name": "Maintainability",
       "status": "PASS",
-      "requirement_ids": [],
+      "requirement_ids": [
+        "REQ-MNT-001",
+        "REQ-MNT-002"
+      ],
       "severity": "blocker",
       "checks": [
         {
           "name": "assembly step count",
-          "requirement_ids": [],
+          "requirement_ids": [
+            "REQ-MNT-001"
+          ],
           "passed": true,
           "measured": "12",
           "limit": "15",
           "margin": "+3 steps",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -455,6 +722,7 @@
           "measured": "11",
           "limit": "8",
           "margin": "-3",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -465,6 +733,7 @@
           "measured": "9",
           "limit": "8",
           "margin": "-1",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -475,6 +744,7 @@
           "measured": "4 (cnc, sls, tube-cut, waterjet)",
           "limit": "4",
           "margin": "+0",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         },
@@ -485,13 +755,50 @@
           "measured": "6",
           "limit": "10",
           "margin": "+4",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "battery swap",
+          "requirement_ids": [
+            "REQ-MNT-002"
+          ],
+          "passed": true,
+          "measured": "2 step(s), 2 tool(s), 2 fastener type(s)",
+          "limit": "2 steps (field turnaround)",
+          "margin": "+0 steps",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "prop replacement",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "1 step(s), 1 tool(s)",
+          "limit": "2 steps",
+          "margin": "+1 steps",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "connector diversity",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "0 type(s)",
+          "limit": "6",
+          "margin": "+6",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         }
       ],
       "margins": [
         "12 assembly steps, 9 fastener types, 11 tools",
-        "6 unique frame parts across 4 process(es): cnc, sls, tube-cut, waterjet"
+        "6 unique frame parts across 4 process(es): cnc, sls, tube-cut, waterjet",
+        "serviceability: battery swap 2 step(s) (2 tools), prop replace 1 step(s) (1 tools)"
       ],
       "deltas": [],
       "kernels": [
@@ -520,6 +827,7 @@
           "measured": "-10 C",
           "limit": "-20 C (LiPo absolute)",
           "margin": "+10 C",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -532,6 +840,7 @@
           "measured": "-10 C",
           "limit": "0 C (capacity derating begins)",
           "margin": "-10 C",
+          "confidence": "",
           "severity": "warning",
           "detail": "expect ~15% capacity loss and 2x IR below 0 C"
         },
@@ -544,6 +853,7 @@
           "measured": "40 C ambient",
           "limit": "60 C (LiPo safe)",
           "margin": "+20 C",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -556,6 +866,7 @@
           "measured": "1500 m",
           "limit": "5000 m",
           "margin": "+3500 m",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -568,6 +879,7 @@
           "measured": "1.50 (15/10 m/s)",
           "limit": "2.0",
           "margin": "+0.50",
+          "confidence": "",
           "severity": "warning",
           "detail": ""
         }
@@ -602,6 +914,7 @@
           "measured": "8.60 kg",
           "limit": "23 kg",
           "margin": "+14.4 kg",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -614,6 +927,7 @@
           "measured": "1565 mm (wheelbase)",
           "limit": "900 mm",
           "margin": "-665 mm",
+          "confidence": "",
           "severity": "warning",
           "detail": "folding booms or prop removal may resolve this"
         }
@@ -640,9 +954,10 @@
           "name": "requirements defined",
           "requirement_ids": [],
           "passed": true,
-          "measured": "29",
+          "measured": "36",
           "limit": "> 0",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": "requirements are the traceability foundation"
         },
@@ -653,6 +968,7 @@
           "measured": "33 items",
           "limit": "> 0",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -663,6 +979,7 @@
           "measured": "10 selections",
           "limit": ">= 4 (motor, esc, prop, battery)",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -670,9 +987,10 @@
           "name": "design hash",
           "requirement_ids": [],
           "passed": true,
-          "measured": "sha256:2c267ec66e2ab331…",
+          "measured": "sha256:8782415009c04769…",
           "limit": "non-empty",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -683,6 +1001,7 @@
           "measured": "hover + hot-high + max-cont",
           "limit": "all key points",
           "margin": "",
+          "confidence": "",
           "severity": "blocker",
           "detail": ""
         },
@@ -693,14 +1012,60 @@
           "measured": "present",
           "limit": "harness synthesized",
           "margin": "",
+          "confidence": "",
           "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "requirement source traceability",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "36/36 (100%)",
+          "limit": "100% sourced",
+          "margin": "100% sourced",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "requirement category breadth",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "14 categories",
+          "limit": ">= 3",
+          "margin": "assurance, electrical, environment, maintainability, manufacturing, mass, payload, performance, power, regulatory, safety, structure, thermal, transport",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "derived requirement traceability",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "18 derived requirements",
+          "limit": "all derived reqs have parent references",
+          "margin": "",
+          "confidence": "",
+          "severity": "warning",
+          "detail": ""
+        },
+        {
+          "name": "generator version",
+          "requirement_ids": [],
+          "passed": true,
+          "measured": "droneforge/0.2.0",
+          "limit": "non-empty",
+          "margin": "",
+          "confidence": "",
+          "severity": "blocker",
           "detail": ""
         }
       ],
       "margins": [
-        "design hash sha256:2c267ec66e2ab331…",
-        "29 requirements, 10 selections, 33 mass items",
-        "generator droneforge/0.2.0"
+        "design hash sha256:8782415009c04769…",
+        "36 requirements, 10 selections, 33 mass items",
+        "generator droneforge/0.2.0",
+        "source traceability 100%, 14 requirement categories"
       ],
       "deltas": [],
       "kernels": [

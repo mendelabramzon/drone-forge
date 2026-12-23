@@ -1,5 +1,6 @@
 [
   {
+    "availability_score": 8,
     "battery_id": "battery.tattu.4s-1550-95c",
     "battery_series": 1,
     "boom_f1_hz": 242.0,
@@ -24,6 +25,7 @@
     "tip_speed_ms": 68.3
   },
   {
+    "availability_score": 0.0,
     "battery_id": "battery.tattu.6s-12000-15c",
     "battery_series": 1,
     "boom_f1_hz": 0.0,
@@ -50,6 +52,7 @@
     "tip_speed_ms": 0.0
   },
   {
+    "availability_score": 0.0,
     "battery_id": "battery.tattu.6s-16000-15c",
     "battery_series": 1,
     "boom_f1_hz": 0.0,
@@ -76,6 +79,7 @@
     "tip_speed_ms": 0.0
   },
   {
+    "availability_score": 8,
     "battery_id": "battery.tattu.6s-5000-45c",
     "battery_series": 1,
     "boom_f1_hz": 294.9,
@@ -100,6 +104,7 @@
     "tip_speed_ms": 91.2
   },
   {
+    "availability_score": 8,
     "battery_id": "battery.tattu.6s-8000-25c",
     "battery_series": 1,
     "boom_f1_hz": 350.9,

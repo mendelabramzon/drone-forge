@@ -89,6 +89,7 @@
       "max_mtow": null
     },
     "avionics_power": null,
+    "operating_region": "",
     "margins": {
       "hover_throttle_max": null,
       "thrust_ratio_min": null,
@@ -130,6 +131,7 @@
         },
         "value_hi": null,
         "rationale": "Mission input",
+        "source": "mission.yaml",
         "derived_from": [
           "payload.mass"
         ],
@@ -151,6 +153,7 @@
         },
         "value_hi": null,
         "rationale": "Mission input",
+        "source": "mission.yaml",
         "derived_from": [
           "payload.power"
         ],
@@ -172,6 +175,7 @@
         },
         "value_hi": null,
         "rationale": "Mission input; evaluated at design-point density, survey power",
+        "source": "mission.yaml",
         "derived_from": [
           "endurance"
         ],
@@ -193,6 +197,7 @@
         },
         "value_hi": null,
         "rationale": "Mission input",
+        "source": "mission.yaml",
         "derived_from": [
           "speeds.survey"
         ],
@@ -214,6 +219,7 @@
         },
         "value_hi": null,
         "rationale": "Productivity metric (R5 pattern)",
+        "source": "derived",
         "derived_from": [
           "REQ-PRF-001",
           "REQ-PRF-002"
@@ -236,6 +242,7 @@
         },
         "value_hi": null,
         "rationale": "Operate at sustained wind",
+        "source": "mission.yaml",
         "derived_from": [
           "environment.wind"
         ],
@@ -264,6 +271,7 @@
           "n_samples": null
         },
         "rationale": "Field reality (R14 pattern)",
+        "source": "mission.yaml",
         "derived_from": [
           "environment.temp*"
         ],
@@ -285,6 +293,7 @@
         },
         "value_hi": null,
         "rationale": "All power/thrust sizing at the worst-case density altitude",
+        "source": "derived",
         "derived_from": [
           "environment.altitude_max",
           "environment.temp_max"
@@ -300,6 +309,7 @@
         "value": 0.55,
         "value_hi": null,
         "rationale": "Hover thrust / max thrust per rotor at sagged bus voltage (project convention; H6 R8 uses 0.50)",
+        "source": "Appendix A",
         "derived_from": [
           "margins.hover_throttle_max"
         ],
@@ -314,6 +324,7 @@
         "value": 2.0,
         "value_hi": null,
         "rationale": "T_max/T_hover; H6 derivation: <=50% throttle demands 2:1",
+        "source": "Appendix A",
         "derived_from": [
           "margins.thrust_ratio_min"
         ],
@@ -328,6 +339,7 @@
         "value": 0.2,
         "value_hi": null,
         "rationale": "Mission plan = endurance minus reserve (R4 pattern)",
+        "source": "Appendix A",
         "derived_from": [
           "margins.reserve_energy_frac"
         ],
@@ -349,6 +361,7 @@
         },
         "value_hi": null,
         "rationale": "Climb / RTL / landing allowance (sizing-calculator pattern)",
+        "source": "Appendix A",
         "derived_from": [
           "margins.reserve_time"
         ],
@@ -363,6 +376,7 @@
         "value": 0.8,
         "value_hi": null,
         "rationale": "Pack life vs endurance trade (80% DoD standard)",
+        "source": "Appendix A",
         "derived_from": [
           "margins.dod_usable"
         ],
@@ -377,6 +391,7 @@
         "value": 1.15,
         "value_hi": null,
         "rationale": "Wind + motion over calm hover",
+        "source": "Appendix A",
         "derived_from": [
           "margins.survey_power_factor"
         ],
@@ -391,6 +406,7 @@
         "value": 0.85,
         "value_hi": null,
         "rationale": "Controllable hover with one motor out (R8 pattern); quads exempt (no yaw authority after a failure regardless)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -403,6 +419,7 @@
         "value": 3.0,
         "value_hi": null,
         "rationale": "Pack C-rating >= 3x mean mission C-rate (Powertrain §4)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -422,6 +439,7 @@
         },
         "value_hi": null,
         "rationale": "Hover tip speed < ~150 m/s (noise, compressibility)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -441,6 +459,7 @@
         },
         "value_hi": null,
         "rationale": "Sub-25 kg class keeps regulatory burden low (R3 pattern)",
+        "source": "regulatory",
         "derived_from": [],
         "derivation": ""
       },
@@ -453,6 +472,7 @@
         "value": 0.02,
         "value_hi": null,
         "rationale": "Sum of ledger vs MTOW within +/-2% (gate G1)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -472,6 +492,7 @@
         },
         "value_hi": null,
         "rationale": "Weigh-and-balance envelope (gate G1)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -484,6 +505,7 @@
         "value": 0.15,
         "value_hi": null,
         "rationale": "No structural mode within +/-15% of 1P dwell or blade-pass (Airframe doc; gate G4)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -496,6 +518,7 @@
         "value": "limit x1.5 = ultimate; no yield at limit",
         "value_hi": null,
         "rationale": "Airframe load cases LC1-LC7; deep checks via CalculiX out of the fast loop",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -508,6 +531,7 @@
         "value": 1.3,
         "value_hi": null,
         "rationale": "ESC continuous rating >= 1.3x motor max-continuous current (Powertrain §3 sizing rule)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -520,6 +544,7 @@
         "value": 0.02,
         "value_hi": null,
         "rationale": "Total harness dV < 2% of bus at max continuous (Powertrain §8)",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -539,6 +564,7 @@
         },
         "value_hi": null,
         "rationale": "Conductor temp rise < ~30 C in still air",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -558,6 +584,7 @@
         },
         "value_hi": null,
         "rationale": "Loaded voltage above per-cell floor at end of usable charge, max-continuous current",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       },
@@ -577,6 +604,7 @@
         },
         "value_hi": null,
         "rationale": "ESC/motor/battery steady-state below derated limits at ambient temp_max (gate G3 uses component limits)",
+        "source": "mission.yaml",
         "derived_from": [
           "environment.temp_max"
         ],
@@ -598,6 +626,7 @@
         },
         "value_hi": null,
         "rationale": "Folds into 1 case(s), each under 23 kg (R16 pattern)",
+        "source": "mission.yaml",
         "derived_from": [
           "transport"
         ],
@@ -612,6 +641,109 @@
         "value": true,
         "value_hi": null,
         "rationale": "Scripted mission completes; failsafes reach safe state (gate G8)",
+        "source": "Appendix A",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-REG-001",
+        "name": "Regulatory mass class",
+        "category": "regulatory",
+        "status": "approved",
+        "op": "<=",
+        "value": {
+          "magnitude": 25.0,
+          "unit": "kilogram",
+          "provenance": "P0",
+          "source": "sub-25 kg UAS class",
+          "uncertainty": null,
+          "n_samples": null
+        },
+        "value_hi": null,
+        "rationale": "Sub-25 kg keeps regulatory burden low; above 25 kg triggers additional airworthiness requirements in most jurisdictions",
+        "source": "regulatory",
+        "derived_from": [
+          "constraints.max_mtow"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-REG-002",
+        "name": "Remote ID capability",
+        "category": "regulatory",
+        "status": "approved",
+        "op": "info",
+        "value": "Remote ID broadcast required for all outdoor UAS operations; verify FC firmware support",
+        "value_hi": null,
+        "rationale": "",
+        "source": "regulatory",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-SAF-001",
+        "name": "Failsafe: low battery RTL",
+        "category": "safety",
+        "status": "approved",
+        "op": "info",
+        "value": "Autopilot must trigger RTL at reserve SoC; verified by card E2 and SITL (G8)",
+        "value_hi": null,
+        "rationale": "Links to energy reserve requirement",
+        "source": "Appendix A",
+        "derived_from": [
+          "REQ-PWR-003"
+        ],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-SAF-002",
+        "name": "Failsafe: GPS loss",
+        "category": "safety",
+        "status": "approved",
+        "op": "info",
+        "value": "Autopilot must hold position or land on GPS loss; verified by SITL (G8)",
+        "value_hi": null,
+        "rationale": "",
+        "source": "Appendix A",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-MNT-001",
+        "name": "Assembly complexity",
+        "category": "maintainability",
+        "status": "approved",
+        "op": "<=",
+        "value": 15,
+        "value_hi": null,
+        "rationale": "Assembly within target step count (gate G9); fewer steps = faster field turnaround",
+        "source": "Appendix A",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-MNT-002",
+        "name": "Battery swap",
+        "category": "maintainability",
+        "status": "approved",
+        "op": "info",
+        "value": "Battery replacement without tools or with single release; evaluated by G9 serviceability score",
+        "value_hi": null,
+        "rationale": "",
+        "source": "Appendix A",
+        "derived_from": [],
+        "derivation": ""
+      },
+      {
+        "id": "REQ-MFG-001",
+        "name": "DFM compliance",
+        "category": "manufacturing",
+        "status": "approved",
+        "op": "info",
+        "value": "All printed/machined parts pass template DFM rules (gate G7)",
+        "value_hi": null,
+        "rationale": "",
+        "source": "Appendix A",
         "derived_from": [],
         "derivation": ""
       }
@@ -2286,7 +2418,7 @@
     },
     "b_at_sensor": null
   },
-  "db_snapshot": "sha256:d45d89fb9cce9295de18f894a54c9c1dccb01056a552e1e6d9a36c0273907e57",
+  "db_snapshot": "sha256:c80caea80d701d273c6b956b6faada700e7678099623c19984ac4cbadd35377e",
   "notes": [
     "3K roll-wrapped 20x18: f1 15.7 Hz, SF 1.6, tip defl 22.2 mm"
   ]

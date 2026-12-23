@@ -1,10 +1,12 @@
 {
-  "design_hash": "sha256:0195a9fa5f4dd66e98f0436c2b7eab3adea6b289ee923dfd1c3c975c013ae410",
+  "design_hash": "sha256:0164d0557f6c2e2b0f160302f6e1f5f1549546c4b9a7bae1fed4a5638fff5092",
   "generator": "droneforge/0.2.0",
-  "mission_hash": "sha256:b8350d59656cd88ac4d04de134f3e142d110a9a9d072e729af630936201dfa98",
-  "db_snapshot": "sha256:ceb15caedc73ebc198f929dad4ed895979b57043aaf384aab40ec396c2006c48",
+  "mission_hash": "sha256:40e5758ed1556414b9c0bd3893c9435d6e0fa1db6194dc09e3fca118421f546c",
+  "db_snapshot": "sha256:c80caea80d701d273c6b956b6faada700e7678099623c19984ac4cbadd35377e",
   "template": "tube-hexa-heavy",
   "template_version": "0.1.0",
-  "created_utc": "2026-07-08T11:16:37+00:00",
-  "kernel_anchors": "geomag-h6"
+  "created_utc": "2026-12-23T16:57:05+00:00",
+  "kernel_anchors": "geomag-h6",
+  "policy": "max_endurance",
+  "pick": "tube-hexa-heavy/6r/motor.tmotor.mn705s-kv125/prop.mad.fluxer-28x92/1xbattery.tattu.12s-22000-25c"
 }

@@ -20,9 +20,9 @@ mission.yaml ─▶ L2 requirements ─▶ L3 search/sizing ─▶ L4 geometry �
 
 ```bash
 uv sync                              # Python 3.12 env, all core deps
-uv run pytest                        # 75 tests incl. golden anchors (~4 s)
+uv run pytest                        # 382 tests incl. golden anchors (~2 min)
 
-uv run df compile projects/geomag-survey     # requirements → Pareto → design.json + lock
+uv run df compile projects/geomag-survey --keep-selections   # requirements → Pareto → design.json + lock
 uv run df gate    projects/geomag-survey     # G1–G8; FAIL blocks artifacts
 uv run df artifacts projects/geomag-survey   # 17-file build package → out/
 uv run df status  projects/geomag-survey     # where is this vehicle? what next?
@@ -104,7 +104,7 @@ powertrain doc belongs to disc-based coefficients — see `kernels/rotor.py`).
 ```
 droneforge/
 ├── core/        L0 schemas: units, ProvQ, components, mission, requirements, design, hash
-├── db/          L0 SQLite store + seed catalog (40 parts from the GEOMAG volumes)
+├── db/          L0 SQLite store + seed catalog (49 parts, grown from the GEOMAG volumes)
 ├── kernels/     L1 atmosphere rotor powertrain battery structure frequency
 │                   thermal magnetics massprops endurance — pure, unit-checked
 ├── compiler/    L2 mission.yaml → typed requirement set with derivations
@@ -154,7 +154,7 @@ droneforge/
   [docs/TEMPLATE_SDK.md](docs/TEMPLATE_SDK.md) (the M5 gate).
 - Seed-DB electrical parameters marked "estimate" in their source are P0
   class priors. The loop to burn them down is now wired end-to-end
-  (ingest → P2 → regate → status), but the seed catalog is still 40 parts
+  (ingest → P2 → regate → status), but the seed catalog is still 49 parts
   vs the M1 target of ~100 — growing it needs real datasheets, not priors.
 - Flight ingest reads dataflash BAT/POS/GPS for the hover card; log-triage
   copilot (attitude/vibe/EKF analysis) remains an M5 seam.
