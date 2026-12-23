@@ -339,6 +339,50 @@ def test_verify_command(tmp_path, geomag_mission, geomag_reqs):
     assert doc["design_hash_match"] is True
 
 
+def _compiled(tmp_path, *args):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "mission.yaml").write_text(
+        open("projects/geomag-survey/mission.yaml").read())
+    db = ["--db", str(tmp_path / "v.db")]
+    r = runner.invoke(app, ["compile", str(proj), "--json", *args, *db])
+    assert r.exit_code == 0, r.output
+    return proj, json.loads(r.output)["candidate"], db
+
+
+def _verify(proj, db):
+    r = runner.invoke(app, ["verify", str(proj), "--json", *db])
+    return r.exit_code, json.loads(r.output)
+
+
+def test_verify_replays_the_policy(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    default = _compiled(tmp_path / "a")[1]
+    proj, chosen, db = _compiled(tmp_path / "b", "--policy", "lowest_mass")
+    assert chosen != default  # else this proves nothing
+    code, doc = _verify(proj, db)
+    assert (code, doc["status"], doc["policy"]) == (0, "PASS", "lowest_mass")
+
+
+def test_verify_replays_a_pinned_candidate(tmp_path):
+    proj, chosen, db = _compiled(tmp_path, "--policy", "lowest_mass")
+    r = runner.invoke(app, ["compile", str(proj), "--keep-selections", "--json", *db])
+    assert r.exit_code == 0, r.output
+    code, doc = _verify(proj, db)
+    assert (code, doc["status"], doc["pick"]) == (0, "PASS", chosen)
+
+
+def test_verify_fails_when_the_pinned_candidate_is_gone(tmp_path):
+    proj, _, db = _compiled(tmp_path)
+    lock = json.loads((proj / "design.lock").read_text())
+    lock["pick"] = "no/such/candidate"
+    (proj / "design.lock").write_text(json.dumps(lock))
+    code, doc = _verify(proj, db)
+    assert (code, doc["status"]) == (5, "FAIL")
+    assert "no/such/candidate" in doc["reason"]
+
+
 # --- Correlation command -------------------------------------------------
 
 

@@ -51,6 +51,15 @@ def test_compile_bad_yaml(tmp_path):
     _no_traceback(r)
 
 
+def test_error_is_one_line_however_long_the_path(tmp_path):
+    csv = tmp_path / ("long-" * 40) / "nope.csv"
+    r = runner.invoke(app, ["ingest", "battery", str(csv),
+                            "--component", "battery.tattu.12s-22000-25c",
+                            "--db", str(tmp_path / "t.db")])
+    assert r.exit_code == 2
+    assert f"{csv}: no such file" in r.output
+
+
 def test_compile_invalid_schema(tmp_path):
     proj = tmp_path / "inv"
     proj.mkdir()

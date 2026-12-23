@@ -109,7 +109,7 @@ class HarnessDesign:
         seq += 1
         steps.append({
             "seq": seq, "action": "Connect battery (mains)",
-            "verify": f"Bus voltage at PDB input",
+            "verify": "Bus voltage at PDB input",
             "measure": "DMM across battery connector",
             "expect": f"{self.bus_voltage_v:.1f} V +/- 0.5 V (nominal bus)",
         })

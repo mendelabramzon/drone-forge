@@ -6,19 +6,15 @@ import json
 import pytest
 
 from droneforge.db import ComponentDB
-from droneforge.electrical import synthesize_harness, TOPOLOGIES
+from droneforge.electrical import TOPOLOGIES, synthesize_harness
 from droneforge.electrical.rules import (
-    ShieldCheck,
     check_shielding,
-    _shares_routing_path,
-    SHIELD_CURRENT_THRESHOLD_A,
 )
 from droneforge.search.engine import (
+    _STATUS_SCORE,
     SELECTION_POLICIES,
     _component_availability,
-    _STATUS_SCORE,
 )
-
 
 # ---------------------------------------------------------------------------
 # §3: availability_first selection policy
@@ -228,10 +224,10 @@ def test_net_has_shielded_field(geomag_design, db):
 
 
 def test_db_audit_json_has_coverage(tmp_path):
-    from unittest.mock import patch
     from io import StringIO
+    from unittest.mock import patch
 
-    db = ComponentDB.open_or_seed(tmp_path / "audit.db")
+    ComponentDB.open_or_seed(tmp_path / "audit.db")
 
     from droneforge.cli.main import db_audit
     captured = StringIO()
@@ -247,10 +243,10 @@ def test_db_audit_json_has_coverage(tmp_path):
 
 
 def test_db_audit_coverage_detects_gaps(tmp_path):
-    from unittest.mock import patch
     from io import StringIO
+    from unittest.mock import patch
 
-    db = ComponentDB.open_or_seed(tmp_path / "gaps.db")
+    ComponentDB.open_or_seed(tmp_path / "gaps.db")
 
     from droneforge.cli.main import db_audit
     captured = StringIO()
@@ -265,10 +261,10 @@ def test_db_audit_coverage_detects_gaps(tmp_path):
 
 
 def test_db_audit_coverage_counts_tagged(tmp_path):
-    from unittest.mock import patch
     from io import StringIO
+    from unittest.mock import patch
 
-    db = ComponentDB.open_or_seed(tmp_path / "tagged.db")
+    ComponentDB.open_or_seed(tmp_path / "tagged.db")
 
     from droneforge.cli.main import db_audit
     captured = StringIO()

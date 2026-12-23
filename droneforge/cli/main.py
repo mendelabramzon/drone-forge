@@ -46,7 +46,8 @@ def _root(
 
 
 def _fail(msg: str):
-    console.print(f"[red]{msg}[/red]")
+    # soft_wrap: a long path must not break the message across lines
+    console.print(f"[red]{msg}[/red]", soft_wrap=True)
     raise typer.Exit(2)
 
 
@@ -266,6 +267,8 @@ def compile(  # noqa: A001
         template=design.template,
         template_version=design.template_version,
         created_utc=datetime.now(UTC).isoformat(timespec="seconds"),
+        policy=policy,
+        pick=pick,
     )
     (project / "design.lock").write_text(lock.model_dump_json(indent=2) + "\n")
     if as_json:
@@ -338,10 +341,10 @@ def _run_gates_streaming(design, cdb, quiet: bool, waivers=None):
 
 
 def _append_gate_snapshot(project: Path, report, cdb):
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     snapshot = {
-        "utc": datetime.now(timezone.utc).isoformat(),
+        "utc": datetime.now(UTC).isoformat(),
         "design_hash": report.design_hash,
         "db_snapshot": report.db_snapshot or cdb.snapshot_hash(),
         "overall": "PASS" if report.ok else "FAIL",
@@ -524,15 +527,20 @@ def verify(
     db_ok = db_hash == lock.db_snapshot
 
     reqs = compile_requirements(mission)
-    res = run_search(cdb, mission, reqs)
-    if res.detail is None:
+    reason = "no feasible candidate"
+    try:
+        res = run_search(cdb, mission, reqs, pick=lock.pick, policy=lock.policy)
+        detail = res.detail
+    except KeyError:
+        detail, reason = None, f"pinned candidate is gone from the search: {lock.pick}"
+    if detail is None:
         if as_json:
-            print(json.dumps({"status": "FAIL", "reason": "no feasible candidate"}, indent=2))
+            print(json.dumps({"status": "FAIL", "reason": reason}, indent=2))
         else:
-            console.print("[red]FAIL: no feasible candidate on recompute[/red]")
+            console.print(f"[red]FAIL: {reason} on recompute[/red]", soft_wrap=True)
         raise typer.Exit(5)
 
-    design = build_design(project.name, mission, reqs, res.detail, cdb, db_hash)
+    design = build_design(project.name, mission, reqs, detail, cdb, db_hash)
     harness, summary = synthesize_harness(design, cdb)
     design = design.model_copy(update={"electrical": summary})
     recomputed_hash = design.design_hash()
@@ -541,6 +549,8 @@ def verify(
     if as_json:
         print(json.dumps({
             "status": "PASS" if (mission_ok and db_ok and design_ok) else "FAIL",
+            "policy": lock.policy,
+            "pick": lock.pick,
             "mission_hash_match": mission_ok,
             "db_snapshot_match": db_ok,
             "design_hash_match": design_ok,
@@ -553,6 +563,8 @@ def verify(
             console.print(f"  {tag}  {label}")
 
         console.print("[bold]independent recompute verification[/bold]")
+        how = f"pinned {lock.pick}" if lock.pick else f"policy {lock.policy}"
+        console.print(f"  selection replayed: {how}", soft_wrap=True)
         check("mission.yaml hash", mission_ok)
         check("DB snapshot hash", db_ok)
         check("design hash (full recompile)", design_ok)

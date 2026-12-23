@@ -1,5 +1,7 @@
 """Tests for trade study SVG chart generators."""
 
+from itertools import pairwise
+
 import pytest
 
 from droneforge.artifacts.charts import (
@@ -92,7 +94,7 @@ def test_compute_margins_returns_sorted(geomag_design, db):
     assert len(margins) >= 7
     for m in margins:
         assert m.margin_pct >= 0, f"{m.name} has negative margin in a passing design"
-    for a, b in zip(margins, margins[1:]):
+    for a, b in pairwise(margins):
         assert a.margin_pct <= b.margin_pct, "margins should be sorted tightest first"
 
 

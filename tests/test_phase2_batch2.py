@@ -5,12 +5,10 @@
 §10 provenance boundary enforcement"""
 
 import inspect
-import json
 
 import pytest
 from typer.testing import CliRunner
 
-from droneforge.cli.main import app
 from droneforge.compiler import compile_requirements
 from droneforge.core.mission import MissionSpec
 from droneforge.core.requirements import RequirementCategory
@@ -18,7 +16,7 @@ from droneforge.electrical import synthesize_harness
 from droneforge.search import run_search
 from droneforge.search.build import build_design
 from droneforge.verify import run_gates
-from tests.conftest import FPV_YAML, GEOMAG_YAML, POWERLINE_YAML
+from tests.conftest import FPV_YAML, GEOMAG_YAML
 
 runner = CliRunner()
 
@@ -152,8 +150,8 @@ class TestReducedEnduranceScenario:
 class TestServiceabilityScoring:
 
     def test_serviceability_scores_function(self):
-        from droneforge.verify.gates import _serviceability_scores
         from droneforge.geometry.api import AssemblyStep, FramePart
+        from droneforge.verify.gates import _serviceability_scores
 
         graph = [
             AssemblyStep(1, "Install motors", ["motor x4"],

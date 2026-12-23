@@ -3,11 +3,10 @@
 import json
 import zipfile
 
+import pytest
 from typer.testing import CliRunner
 
 from droneforge.cli.main import app
-from droneforge.compiler import compile_requirements
-from droneforge.core.mission import MissionSpec
 from droneforge.electrical import synthesize_harness
 from droneforge.search import run_search
 from droneforge.search.build import build_design
@@ -151,11 +150,8 @@ def test_package_missing_artifacts(tmp_path, geomag_mission, geomag_reqs):
 
     from droneforge.artifacts.release import build_release_zip
 
-    try:
+    with pytest.raises(FileNotFoundError, match="out/"):
         build_release_zip(proj)
-        assert False, "should have raised"
-    except FileNotFoundError as e:
-        assert "out/" in str(e)
 
 
 # ── Accuracy trend in design report ──────────────────────────────────

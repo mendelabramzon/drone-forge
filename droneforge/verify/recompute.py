@@ -194,7 +194,11 @@ def verify_lock(design: Design, db, project_path: str | Path | None = None) -> L
     stored = GateReport.model_validate_json(gates_path.read_text())
     fresh = run_gates(design, db)
 
-    for sg, fg in zip(stored.results, fresh.results):
+    if len(stored.results) != len(fresh.results):
+        result.gate_diffs.append(
+            f"gate count changed: {len(stored.results)} -> {len(fresh.results)}")
+        result.ok = False
+    for sg, fg in zip(stored.results, fresh.results, strict=False):
         if sg.id != fg.id:
             result.gate_diffs.append(f"{sg.id}: gate id mismatch ({fg.id})")
             result.ok = False
@@ -204,7 +208,12 @@ def verify_lock(design: Design, db, project_path: str | Path | None = None) -> L
                 f"{sg.id}: status {sg.status} -> {fg.status}")
             result.ok = False
         if sg.margins != fg.margins:
-            for sm, fm in zip(sg.margins, fg.margins):
+            if len(sg.margins) != len(fg.margins):
+                result.gate_diffs.append(
+                    f"{sg.id}: margin count changed: "
+                    f"{len(sg.margins)} -> {len(fg.margins)}")
+                result.ok = False
+            for sm, fm in zip(sg.margins, fg.margins, strict=False):
                 if sm != fm:
                     result.gate_diffs.append(
                         f"{sg.id}: margin changed: {sm} -> {fm}")

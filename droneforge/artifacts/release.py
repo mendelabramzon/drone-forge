@@ -102,7 +102,6 @@ def verify_release_zip(zip_path: Path) -> list[str]:
     """
     issues: list[str] = []
     import hashlib
-    import io
 
     with zipfile.ZipFile(zip_path, "r") as zf:
         names = zf.namelist()

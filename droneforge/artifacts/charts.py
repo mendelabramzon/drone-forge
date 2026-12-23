@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from droneforge.artifacts.common import write_text
-from droneforge.search.engine import Candidate, SearchResult
+from droneforge.search.engine import SearchResult
 from droneforge.search.scenarios import ScenarioResult
 from droneforge.search.sensitivity import SensitivityResult
 
@@ -277,7 +277,7 @@ def sensitivity_tornado_svg(
                  f"nominal {_fmt(nom)}</text>")
 
     bar_h = row_h * 0.55
-    for i, (name, unit, lo, hi, nv) in enumerate(swings):
+    for i, (name, unit, lo, hi, _nv) in enumerate(swings):
         cy = pad_t + i * row_h + row_h / 2
         x1 = sx(lo)
         x2 = sx(hi)
@@ -351,7 +351,6 @@ def scenario_bars_svg(
     vals = [r[2] for r in rows if r[3]]
     if not vals:
         vals = [0, 1]
-    x_lo = 0
     x_hi = max(vals) * 1.12
 
     chart_w = width - pad_l - pad_r
@@ -377,7 +376,7 @@ def scenario_bars_svg(
                      f"font-size='11' fill='{_MUTED}'>{_fmt(t)}</text>")
 
     bar_h = row_h * 0.55
-    for i, (name, desc, val, ok) in enumerate(rows):
+    for i, (name, _desc, val, ok) in enumerate(rows):
         cy = pad_t + i * row_h + row_h / 2
         color = _SCENARIO_COLORS.get(name, _MUTED)
 

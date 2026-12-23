@@ -171,7 +171,6 @@ def run_supply_chain_check(
             policy=policy,
             exclude_ids={sel.component_id},
         )
-        feasible = [c for c in res.candidates if c.feasible]
         winner = res.detail.candidate if res.detail else None
 
         if winner:

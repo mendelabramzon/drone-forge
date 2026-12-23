@@ -126,3 +126,6 @@ class DesignLock(BaseModel):
     template_version: str
     created_utc: str  # stamped once at compile; artifacts reuse it (determinism)
     kernel_anchors: Literal["geomag-h6", "none"] = "geomag-h6"
+    # how the candidate was chosen, so `df verify` replays the same choice
+    policy: str = "max_endurance"
+    pick: str | None = None  # candidate key pinned by --pick / --keep-selections

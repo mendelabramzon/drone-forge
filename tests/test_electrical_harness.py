@@ -1,7 +1,6 @@
 """Tests for electrical test cards (E1/E2), connector derating, fuse sizing,
 and harness package expansion."""
 
-import json
 
 import pytest
 
@@ -11,7 +10,6 @@ from droneforge.electrical.rules import (
     check_connector_derating,
     fuse_for,
 )
-
 
 # --- connector derating ------------------------------------------------------
 
@@ -127,7 +125,7 @@ def test_derating_populated(geomag_mission, geomag_reqs):
     assert len(harness.fuse_recs) > 0
     for d in harness.derating:
         assert isinstance(d, DeratingResult)
-    for name, f in harness.fuse_recs:
+    for _name, f in harness.fuse_recs:
         assert isinstance(f, FuseSpec)
         assert f.rating_a > 0
 
